@@ -7,7 +7,6 @@ import {
   TYPE_LABEL,
   baseDepth,
   baseWallGap,
-  baseTop,
   counterTop,
   doorCount,
   drawerFronts,
@@ -19,6 +18,7 @@ import {
   hasWidth,
   ovenNicheTop,
   shallowSplit,
+  frontInset,
   columnUpperSpec,
   vanityRange,
   sidePanelPieces,
@@ -26,8 +26,13 @@ import {
   wallPanelDepth,
   uid,
   itemSettings,
+  baseFrontRange,
+  OVEN_NICHE_MIN,
+  ovenNiche,
+  ovenShelfTop,
+  shallowUpperTop,
 } from '../catalog'
-import { itemBox, toWorld, wallLength, wallOutward } from '../geometry'
+import { itemBox, toWorld, wallFacesAround, wallLength, wallOutward } from '../geometry'
 import { useSelectedItem, useSelectedWall, useStore } from '../store'
 import type { Item, Settings, UpperOf, Wall, WallWindow } from '../types'
 import { itemWarnings } from '../validation'
@@ -56,6 +61,8 @@ function ItemProps({ item }: { item: Item }) {
   const items = useStore((st) => st.items)
   const box = itemBox(item, s)
   const { hx, hy } = { hx: (box.maxX - box.minX) / 2, hy: (box.maxY - box.minY) / 2 }
+  const walls = useStore((st) => st.walls)
+  const around = wallFacesAround(box, walls)
   const warnings = itemWarnings(item, items, s)
   const front = useStore((st) => st.selectedFront)
   const clearance = counterItemClearances(item, items, s)
@@ -84,8 +91,19 @@ function ItemProps({ item }: { item: Item }) {
           Zaznaczony front: <b>{fmt(front.w)} × {fmt(front.h)} × {fmt(front.t)} cm</b>
         </p>
       )}
-      <NumberField label="Lewa krawędź (x)" value={box.minX} onChange={(v) => change(item.id, { x: v + hx })} />
-      <NumberField label="Górna krawędź (y)" value={box.minY} onChange={(v) => change(item.id, { y: v + hy })} />
+      {/* odległości krawędzi od najbliższych ścian (kierunki jak na rzucie); pole tylko tam, gdzie jest ściana */}
+      {around.left !== undefined && (
+        <NumberField label="Lewa krawędź od ściany" value={box.minX - around.left} onChange={(v) => change(item.id, { x: around.left! + v + hx })} />
+      )}
+      {around.right !== undefined && (
+        <NumberField label="Prawa krawędź od ściany" value={around.right - box.maxX} onChange={(v) => change(item.id, { x: around.right! - v - hx })} />
+      )}
+      {around.top !== undefined && (
+        <NumberField label="Górna krawędź od ściany" value={box.minY - around.top} onChange={(v) => change(item.id, { y: around.top! + v + hy })} />
+      )}
+      {around.bottom !== undefined && (
+        <NumberField label="Dolna krawędź od ściany" value={around.bottom - box.maxY} onChange={(v) => change(item.id, { y: around.bottom! - v - hy })} />
+      )}
       {hasWidth(item.type) && (
         <NumberField
           label={item.type === 'base_corner' ? 'Wymiar ramion' : 'Szerokość'}
@@ -119,6 +137,7 @@ function ItemProps({ item }: { item: Item }) {
             <input type="checkbox" checked={!!item.topBlend} onChange={(e) => change(item.id, { topBlend: e.target.checked })} />
             Niższa, z blendą na górze (jak nad płytkimi słupkami)
           </label>
+          {item.topBlend && <SharedBlendCheck item={item} />}
         </>
       )}
       {(item.type === 'base_drawers' || item.type === 'base_door' || item.type === 'base_blind_corner') && (
@@ -234,6 +253,7 @@ function ItemProps({ item }: { item: Item }) {
           </label>
         </>
       )}
+      {item.type === 'column_upper' && item.upperOf !== 'oven_low' && <SharedBlendCheck item={item} />}
       {item.type === 'column_upper' && (
         <label className="field">
           <span>Położenie</span>
@@ -302,6 +322,16 @@ function ItemProps({ item }: { item: Item }) {
   )
 }
 
+/** Blenda tego elementu zastąpiona wspólną „Blendą pod sufitem” (osobny element nad całym rzędem). */
+function SharedBlendCheck({ item }: { item: Item }) {
+  return (
+    <label className="check">
+      <input type="checkbox" checked={!!item.sharedBlend} onChange={(e) => change(item.id, { sharedBlend: e.target.checked || undefined })} />
+      Blenda wspólna – osobny element nad rzędem
+    </label>
+  )
+}
+
 /** Rozpiska wymiarów do zamówienia. */
 function specs(item: Item, settings: Settings): string[] {
   const s = itemSettings(item, settings)
@@ -309,9 +339,12 @@ function specs(item: Item, settings: Settings): string[] {
   const H = s.baseCarcassHeight
   const t = s.boardThickness
   const sg = s.frontSideGap
+  const [fb, ft] = baseFrontRange(s)
+  // wysokość frontu szafki dolnej (drzwi, blenda, zmywarka) – 7 mm mniej niż korpus
+  const fh = ft - fb
   const fp = footprint(item, s)
   const fronts = (count: 1 | 2 | 3, h: number) =>
-    drawerFronts(count, P, h, s)
+    drawerFronts(count, P, h)
       .map((f) => fmt(f.h))
       .reverse()
       .join(' / ')
@@ -325,18 +358,18 @@ function specs(item: Item, settings: Settings): string[] {
     case 'base_door':
       return [
         `Korpus ${fmt(item.width)} × ${fmt(H)} × ${fmt(s.baseCarcassDepth)} cm`,
-        doorCount(item) === 1 ? `Drzwi ${fmt(item.width - 2 * sg)} × ${fmt(H - s.frontGap)} cm` : `Drzwi 2 × ${fmt(item.width / 2 - 2 * sg)} × ${fmt(H - s.frontGap)} cm`,
+        doorCount(item) === 1 ? `Drzwi ${fmt(item.width - 2 * sg)} × ${fmt(fh)} cm` : `Drzwi 2 × ${fmt(item.width / 2 - 2 * sg)} × ${fmt(fh)} cm`,
       ]
     case 'base_blind_corner': {
       const bw = item.blindWidth ?? 60
       return [
         `Korpus ${fmt(item.width)} × ${fmt(H)} × ${fmt(s.baseCarcassDepth)} cm`,
-        `Blenda ${fmt(bw - 2 * sg)} × ${fmt(H - s.frontGap)} cm (stała, po ${item.blindSide === 'R' ? 'prawej' : 'lewej'})`,
-        `Drzwi ${fmt(item.width - bw - 2 * sg)} × ${fmt(H - s.frontGap)} cm`,
+        `Blenda ${fmt(bw - 2 * sg)} × ${fmt(fh)} cm (stała, po ${item.blindSide === 'R' ? 'prawej' : 'lewej'})`,
+        `Drzwi ${fmt(item.width - bw - 2 * sg)} × ${fmt(fh)} cm`,
       ]
     }
     case 'filler':
-      return [`Blenda ${fmt(item.width - 2 * sg)} × ${fmt(H - s.frontGap)} cm w linii frontów (szczeliny ${fmt(sg * 10)} mm z boków)`]
+      return [`Blenda ${fmt(item.width - 2 * sg)} × ${fmt(fh)} cm w linii frontów (szczeliny ${fmt(sg * 10)} mm z boków)`]
     case 'base_corner': {
       const door = item.width - baseDepth(s)
       return [`Korpus L ${fmt(item.width)} × ${fmt(item.width)} × ${fmt(H)} cm`, `Drzwi łamane ok. ${fmt(door)} + ${fmt(door + s.frontThickness)} cm`]
@@ -349,15 +382,20 @@ function specs(item: Item, settings: Settings): string[] {
       return [`Franke BXX 210/110-68 ${fmt(SINK.w)} × ${fmt(SINK.d)} cm`, `Komora ${fmt(SINK.bowlW)} × ${fmt(SINK.bowlD)} × ${SINK.bowlH} cm`, 'Montaż podwieszany – otwór wg szablonu Franke']
     case 'oven_column': {
       const nTop = ovenNicheTop(s)
+      const shelf = ovenShelfTop(s)
+      const top = shallowSplit(s)
+      const n = ovenNiche(s)
+      const ok = (v: number, min: number) => (v >= min - 0.001 ? `✓ min. ${fmt(min)}` : `✗ wymagane min. ${fmt(min)}`)
       return [
-        `Korpus ${OVEN_COLUMN_WIDTH} × ${fmt(nTop + t - P)} × ${fmt(s.ovenColumnDepth)} cm (do góry wnęki piekarnika)`,
-        `Luz ${fmt(s.tipOnGap * 10)} mm między frontem a korpusem na wciśnięcie TIP-ON`,
-        `Plecy wycięte w strefie piekarnika – piekarnik (gł. ${fmt(OVEN.d)} cm z frontem) wchodzi w luz za korpusem`,
-        `Wnęka ${fmt(OVEN_COLUMN_WIDTH - 2 * t)} × ${OVEN.nicheH} cm, piekarnik ${fmt(baseTop(s))}–${fmt(baseTop(s) + OVEN.h)} cm od podłogi`,
+        `Jeden korpus ${OVEN_COLUMN_WIDTH} × ${fmt(top - P)} × ${fmt(s.ovenColumnDepth)} cm na cokole ${fmt(P)} cm – razem ${fmt(top)} cm`,
+        `Wnęka ${fmt(n.w)} × ${fmt(n.h)} × ${fmt(n.d)} cm (szer. ${ok(n.w, OVEN_NICHE_MIN.w)}, wys. ${ok(n.h, OVEN_NICHE_MIN.h)}, gł. ${ok(n.d, OVEN_NICHE_MIN.d)})`,
+        `Półka pod piekarnikiem na ${fmt(shelf)} cm, wieniec nad wnęką na ${fmt(nTop)} cm; front piekarnika ${fmt(shelf - OVEN.frontDrop)}–${fmt(shelf - OVEN.frontDrop + OVEN.h)} cm (schodzi 7 mm pod półkę)`,
+        `Plecy wycięte w strefie piekarnika (wentylacja) – piekarnik (gł. ${fmt(OVEN.d)} cm z frontem) wchodzi w luz za korpusem`,
+        `Drzwi nad piekarnikiem ${fmt(OVEN_COLUMN_WIDTH - 2 * sg)} × ${fmt(top - frontInset(s) - nTop)} cm, TIP-ON; luz ${fmt(s.tipOnGap * 10)} mm za frontami`,
         item.underOvenDoor
-          ? `Drzwi pod piekarnikiem ${fmt(OVEN_COLUMN_WIDTH - 2 * sg)} × ${fmt(H - s.frontGap)} cm, TIP-ON`
+          ? `Drzwi pod piekarnikiem ${fmt(OVEN_COLUMN_WIDTH - 2 * sg)} × ${fmt(fh)} cm, TIP-ON`
           : `Fronty szuflad (od góry): ${fronts(item.drawers ?? 3, H)} cm`,
-        item.panelLeft || item.panelRight ? `Płyty boczne ${fmt(t)} × ${fmt(s.ceilingHeight)} × ${fmt(fp.d)} cm` : 'Fronty nakładane; szafki nad piekarnikiem i płyty boczne to osobne elementy',
+        item.panelLeft || item.panelRight ? `Płyty boczne ${fmt(t)} × ${fmt(s.ceilingHeight)} × ${fmt(fp.d)} cm` : 'Fronty nakładane; nadstawka pod sufitem i płyty boczne to osobne elementy',
       ]
     }
     case 'shallow_column': {
@@ -385,14 +423,15 @@ function specs(item: Item, settings: Settings): string[] {
     }
     case 'side_panel': {
       const pieces = sidePanelPieces(item, s)
-      const panels = item.topBlend ? pieces.slice(0, -1) : pieces
+      const panels = item.topBlend && !item.sharedBlend ? pieces.slice(0, -1) : pieces
       const out = [
         `Płyta ${fmt(t)} × ${fmt(item.depth)} cm, w kolorze frontów słupków`,
         panels.length > 1
           ? `Z ${panels.length} kawałków: ${panels.map(([a, b]) => fmt(b - a)).join(' + ')} cm, łączenie na ${fmt(shallowSplit(s))} cm`
           : `Jeden kawałek ${fmt(panels[0][1] - panels[0][0])} cm`,
       ]
-      if (item.topBlend) {
+      if (item.topBlend && item.sharedBlend) out.push('Blenda nad płytą: wspólna „Blenda pod sufitem” (osobny element)')
+      else if (item.topBlend) {
         const [a, b] = pieces[pieces.length - 1]
         out.push(`Blenda nad płytą ${fmt(t)} × ${fmt(item.depth)} × ${fmt(b - a)} cm – w linii blendy nad płytkimi słupkami`)
       }
@@ -404,7 +443,7 @@ function specs(item: Item, settings: Settings): string[] {
       return [
         `Korpus ${fmt(item.width)} × ${fmt(top - bottom)} × ${fmt(item.depth - s.frontThickness)} cm, podwieszany`,
         `Od ${fmt(bottom)} do ${fmt(top)} cm nad podłogą`,
-        `Fronty szuflad (od góry): ${drawerFronts(count, bottom, top - bottom, s)
+        `Fronty szuflad (od góry): ${drawerFronts(count, bottom, top - bottom)
           .map((f) => fmt(f.h))
           .reverse()
           .join(' / ')} cm, szer. ${fmt(item.width - 2 * sg)} cm`,
@@ -419,6 +458,7 @@ function specs(item: Item, settings: Settings): string[] {
         `Korpus ${fmt(item.width)} × ${fmt(u.carcass[1] - u.carcass[0])} × ${fmt(cd)} cm (od ${fmt(u.carcass[0])} cm)`,
         `Front ${door} × ${fmt(u.front[1] - u.front[0])} cm (od ${fmt(u.front[0])} do ${fmt(u.front[1])} cm), TIP-ON`,
       ]
+      if (item.sharedBlend) out.push('Blenda nad szafką: wspólna „Blenda pod sufitem” (osobny element)')
       if (u.mask)
         out.push(`${u.maskSideGap ? 'Maskownica' : 'Blenda'} ${fmt(u.maskSideGap ? item.width - 2 * sg : item.width)} × ${fmt(u.mask[1] - u.mask[0])} cm do sufitu, szczelina ${fmt((u.mask[0] - u.front[1]) * 10)} mm nad frontem`)
       return out
@@ -433,8 +473,15 @@ function specs(item: Item, settings: Settings): string[] {
     case 'dishwasher':
       return [
         `Wnęka ${fmt(item.width)} × ${fmt(H)} cm (pod blatem ${fmt(s.plinthHeight + H)} cm) – zmywarka XXL 86,5–92 cm`,
-        `Front ${fmt(item.width - 2 * sg)} × ${fmt(H - s.frontGap)} cm`,
+        `Front ${fmt(item.width - 2 * sg)} × ${fmt(fh)} cm`,
       ]
+    case 'ceiling_blend': {
+      const top = shallowUpperTop(s)
+      return [
+        `Blenda ${fmt(item.width)} × ${fmt(s.ceilingHeight - top)} × ${fmt(s.frontThickness)} cm, w kolorze frontów słupków`,
+        `Od ${fmt(top)} cm do sufitu, w linii frontów – jeden element nad całym rzędem`,
+      ]
+    }
     case 'obstacle': {
       const [y0, y1] = obstacleRange(item)
       return [

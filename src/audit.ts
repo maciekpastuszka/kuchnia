@@ -1,13 +1,16 @@
 import {
   OVEN,
   OVEN_COLUMN_WIDTH,
-  baseTop,
   columnUpperSpec,
   doorCount,
   drawerFronts,
   footprint,
   shallowSplit,
+  frontInset,
   sidePanelPieces,
+  shallowUpperTop,
+  ovenShelfTop,
+  ovenNicheTop,
   vanityRange,
   wallCarcassBottom,
   baseFrontRange,
@@ -43,7 +46,7 @@ export function itemFrontParts(item: Item, s: Settings): Part[] {
         ]
   switch (item.type) {
     case 'base_drawers':
-      return drawerFronts(item.drawers ?? 3, baseFrontRange(s)[0], H, s).map((f, i) => ({ name: `szuflada ${i + 1}`, x: [-hw + sg, hw - sg], y: [f.y, f.y + f.h] }))
+      return drawerFronts(item.drawers ?? 3, s.plinthHeight, H).map((f, i) => ({ name: `szuflada ${i + 1}`, x: [-hw + sg, hw - sg], y: [f.y, f.y + f.h] }))
     case 'base_door':
       return leaves(-hw, hw, doorCount(item)).map((x, i) => ({ name: `drzwi ${i + 1}`, x, y: baseFrontRange(s) }))
     case 'base_blind_corner': {
@@ -70,22 +73,26 @@ export function itemFrontParts(item: Item, s: Settings): Part[] {
     case 'oven_column': {
       const xL = -hw + (item.panelLeft ? t : 0)
       const xR = xL + OVEN_COLUMN_WIDTH
-      const bTop = baseTop(s)
       const fx: [number, number] = [xL + sg, xR - sg]
       const under: Part[] = item.underOvenDoor
         ? [{ name: 'drzwi pod piekarnikiem', x: fx, y: baseFrontRange(s) }]
-        : drawerFronts(item.drawers ?? 3, baseFrontRange(s)[0], H, s).map((f, i) => ({ name: `szuflada ${i + 1}`, x: fx, y: [f.y, f.y + f.h] }))
-      return [...under, { name: 'piekarnik', x: [-OVEN.w / 2 + (xL + xR) / 2, OVEN.w / 2 + (xL + xR) / 2], y: [bTop, bTop + OVEN.h] }]
+        : drawerFronts(item.drawers ?? 3, s.plinthHeight, H).map((f, i) => ({ name: `szuflada ${i + 1}`, x: fx, y: [f.y, f.y + f.h] }))
+      const ovenBottom = ovenShelfTop(s) - OVEN.frontDrop
+      return [
+        ...under,
+        { name: 'piekarnik', x: [-OVEN.w / 2 + (xL + xR) / 2, OVEN.w / 2 + (xL + xR) / 2], y: [ovenBottom, ovenBottom + OVEN.h] },
+        { name: 'drzwi nad piekarnikiem', x: fx, y: [ovenNicheTop(s), shallowSplit(s) - frontInset(s)] },
+      ]
     }
     case 'shallow_column': {
       const xL = -hw + (item.panelLeft ? t : 0)
       const xR = hw - (item.panelRight ? t : 0)
       const split = shallowSplit(s)
-      return leaves(xL, xR, doorCount(item)).map((x, i) => ({ name: `front ${i + 1}`, x, y: [s.shallowFloorGap, split - g / 2] as [number, number] }))
+      return leaves(xL, xR, doorCount(item)).map((x, i) => ({ name: `front ${i + 1}`, x, y: [s.shallowFloorGap, split - frontInset(s)] as [number, number] }))
     }
     case 'vanity': {
       const [bottom, top] = vanityRange(item, s)
-      return drawerFronts(item.drawers === 2 ? 2 : 1, bottom, top - bottom, s).map((f, i) => ({ name: `szuflada ${i + 1}`, x: [-hw + sg, hw - sg] as [number, number], y: [f.y, f.y + f.h] as [number, number] }))
+      return drawerFronts(item.drawers === 2 ? 2 : 1, bottom, top - bottom).map((f, i) => ({ name: `szuflada ${i + 1}`, x: [-hw + sg, hw - sg] as [number, number], y: [f.y, f.y + f.h] as [number, number] }))
     }
     case 'column_upper': {
       const u = columnUpperSpec(item, s)
@@ -104,7 +111,9 @@ export function itemFrontParts(item: Item, s: Settings): Part[] {
     case 'wall_panel':
       return [{ name: 'płyta pod szafkami', x: [-hw, hw], y: [s.wallCabinetBottom, wallCarcassBottom(s)] }]
     case 'side_panel':
-      return sidePanelPieces(item, s).map(([a, b], i, all) => ({ name: item.topBlend && i === all.length - 1 ? 'blenda' : `płyta ${i + 1}`, x: [-hw, hw], y: [a, b] }))
+      return sidePanelPieces(item, s).map(([a, b], i, all) => ({ name: item.topBlend && !item.sharedBlend && i === all.length - 1 ? 'blenda' : `płyta ${i + 1}`, x: [-hw, hw], y: [a, b] }))
+    case 'ceiling_blend':
+      return [{ name: 'blenda', x: [-hw, hw], y: [shallowUpperTop(s), s.ceilingHeight] }]
     default:
       return []
   }

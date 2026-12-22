@@ -38,15 +38,24 @@ export const HOB = { w: 77, d: 51.8, h: 4.8, cutW: 75.3, cutD: 49 }
 /** Franke Box BXX 210/110-68 – montaż podwieszany. */
 export const SINK = { w: 72.5, d: 45, bowlW: 68.5, bowlD: 41, bowlH: 20 }
 /** Amica EED37671BA – 59,5 × 59,5 × 57, wnęka 60 cm wysokości. */
-export const OVEN = { w: 59.5, h: 59.5, d: 57, nicheH: 60 }
+export const OVEN = { w: 59.5, h: 59.5, d: 57, nicheH: 60, frontDrop: 0.7 }
+/** Wymagana wnęka w słupku wg rysunku zabudowy piekarnika: szer. min. 56, wys. 59,5, gł. min. 55 cm. `frontDrop` – front schodzi 7 mm poniżej korpusu piekarnika. */
+export const OVEN_NICHE_MIN = { w: 56, h: 59.5, d: 55 }
 export const OVEN_COLUMN_WIDTH = 60
 /** Lodówka wolnostojąca – domyślne wymiary. */
 export const FRIDGE = { w: 60, d: 65, h: 200 }
 export const SHALLOW_DEPTH = 24
 /** Przeszkoda na ścianie (gniazdko, kranik) – domyślne wymiary i wysokość dolnej krawędzi od podłogi. */
 export const OBSTACLE = { w: 10, d: 5, h: 10, elevation: 50 }
-/** Wysokość najwyższej szuflady w zestawie 3 szuflad. */
-export const TOP_DRAWER_FRONT = 18.5
+/**
+ * Fronty szafek kuchennych wg producenta: o 7 mm niższe od korpusu (2 mm od dołu, 5 mm pod blatem), o 4 mm węższe.
+ * Wzorcowe czoła od dołu dla korpusu 72 cm – przy innej wysokości proporcje zostają, a szczeliny między czołami są stałe
+ * (z wzorca: 71,3 cm minus suma czół, czyli 2,5 mm w układzie 2+1 i 3 mm w układzie 2-0).
+ */
+export const FRONT_BOTTOM_GAP = 0.2
+export const FRONT_TOP_GAP = 0.5
+const REF_CARCASS = 72
+const REF_FRONTS: Record<1 | 2 | 3, number[]> = { 1: [REF_CARCASS - FRONT_BOTTOM_GAP - FRONT_TOP_GAP], 2: [35.5, 35.5], 3: [28.4, 28.4, 14] }
 
 export const counterTop = (s: Settings) => s.plinthHeight + s.baseCarcassHeight + s.counterThickness
 export const baseTop = (s: Settings) => s.plinthHeight + s.baseCarcassHeight
@@ -56,12 +65,20 @@ export const baseWallGap = (s: Settings) => Math.max(0, s.counterDepth - baseDep
 /** Linia podziału płytkich słupków: szczelina nad podłogą + dolny front + pół szczeliny między frontami. */
 /** Góra górnego korpusu płytkich słupków – nad nim blenda `shallowTopBlend` do sufitu. */
 export const shallowUpperTop = (s: Settings) => s.ceilingHeight - s.shallowTopBlend
-export const shallowSplit = (s: Settings) => s.shallowFloorGap + s.shallowLowerFront + s.frontGap / 2
+export const shallowSplit = (s: Settings) => s.shallowFloorGap + s.shallowLowerFront + frontInset(s)
+/** Fronty słupków odsunięte od krawędzi korpusu o `frontSideGap` z każdej strony – góra i dół tak samo jak lewo i prawo. */
+export const frontInset = (s: Settings) => s.frontSideGap
+/** Front pod blendą: tyle samo od blendy, co od frontu poniżej (2 × odsunięcie = 4 mm), bo blenda dochodzi do korpusu. */
+export const blendGap = (s: Settings) => 2 * frontInset(s)
 /** Szafka górna: front i spód płyty pod szafką na `wallCabinetBottom`, korpus stoi na płycie. */
 export const wallCarcassBottom = (s: Settings) => s.wallCabinetBottom + s.boardThickness
 /** Płyta pod szafkami górnymi: głębokość korpusu minus cofnięcie za tył frontów. */
 export const wallPanelDepth = (s: Settings) => s.wallCabinetDepth - s.frontThickness - s.wallGripGap
 export const ovenNicheTop = (s: Settings) => baseTop(s) + OVEN.nicheH
+/** Półka pod piekarnikiem: front piekarnika (7 mm niżej niż korpus) zaczyna się 2 mm nad drzwiami pod nim (jak odsunięcie frontów od korpusu). */
+export const ovenShelfTop = (s: Settings) => baseFrontRange(s)[1] + frontInset(s) + OVEN.frontDrop
+/** Wnęka na piekarnik w słupku: szerokość między bokami, wysokość od półki do wieńca nad wnęką, głębokość korpusu. */
+export const ovenNiche = (s: Settings) => ({ w: OVEN_COLUMN_WIDTH - 2 * s.boardThickness, h: ovenNicheTop(s) - ovenShelfTop(s), d: s.ovenColumnDepth })
 
 export interface CatalogEntry {
   key: string
@@ -87,6 +104,7 @@ export const CATALOG: CatalogEntry[] = [
   { key: 'vanity1', type: 'vanity', label: 'Szafka podwieszana pod zlew – 1 szuflada', hint: '60 × 46 × 40 cm, wycięcie U na syfon', defaults: { width: 60, depth: 46, height: 40, drawers: 1 } },
   { key: 'vanity2', type: 'vanity', label: 'Szafka podwieszana pod zlew – 2 szuflady', hint: '60 × 46 × 55 cm', defaults: { width: 60, depth: 46, height: 55, drawers: 2 } },
   { key: 'colupper', type: 'column_upper', label: 'Szafka górna słupka', hint: 'osobny element nad słupkiem, TIP-ON', defaults: { width: 40, depth: SHALLOW_DEPTH, upperOf: 'shallow', hinge: 'L' } },
+  { key: 'ceilingblend', type: 'ceiling_blend', label: 'Blenda pod sufitem', hint: 'jeden element nad rzędem słupków, w linii frontów', defaults: { width: 100 } },
   { key: 'sidepanel', type: 'side_panel', label: 'Płyta boczna do sufitu', hint: 'obok słupka, w licu frontów', defaults: { width: 1.8, depth: 58 } },
   { key: 'wallpanel', type: 'wall_panel', label: 'Płyta pod szafkami górnymi', hint: 'cofnięta za fronty – chwyt od dołu', defaults: { width: 90 } },
   { key: 'wall', type: 'wall_cabinet', label: 'Szafka górna do sufitu', hint: 'gł. 35 cm, chwyt za dolną krawędź frontu', defaults: { width: 60, hinge: 'L' } },
@@ -121,6 +139,7 @@ export const TYPE_LABEL: Record<ItemType, string> = {
   dishwasher: 'Zmywarka do zabudowy',
   fridge: 'Lodówka wolnostojąca',
   obstacle: 'Przeszkoda',
+  ceiling_blend: 'Blenda pod sufitem',
 }
 
 export const isBaseCabinet = (t: ItemType) => t === 'base_drawers' || t === 'base_door' || t === 'base_corner' || t === 'base_blind_corner'
@@ -179,6 +198,8 @@ export function footprint(item: Item, settings: Settings): { w: number; d: numbe
       return { w: item.width, d: FRIDGE.d }
     case 'obstacle':
       return { w: item.width, d: item.depth }
+    case 'ceiling_blend':
+      return { w: item.width, d: s.frontThickness }
   }
 }
 
@@ -189,31 +210,28 @@ export const panelCount = (item: Item) => (item.panelLeft ? 1 : 0) + (item.panel
 
 /** Odsunięcie pleców od ściany przy przyciąganiu. */
 export function wallOffset(item: Item, s: Settings) {
-  // słupek z piekarnikiem stoi z tym samym luzem co szafki dolne – fronty w jednej linii, piekarnik wchodzi w luz
-  if (isBaseCabinet(item.type) || item.type === 'dishwasher' || item.type === 'filler' || item.type === 'oven_column') return baseWallGap(s)
+  if (isBaseCabinet(item.type) || item.type === 'dishwasher' || item.type === 'filler') return baseWallGap(s)
+  // słupek z piekarnikiem: front w linii frontów szafek dolnych (głębszy o luz TIP-ON, więc stoi odrobinę bliżej ściany)
+  if (item.type === 'oven_column') return Math.max(0, baseWallGap(s) + baseDepth(s) - footprint(item, s).d)
   // płytkie słupki i ich szafki górne – z zapasem od ściany
   if (item.type === 'shallow_column' || (item.type === 'column_upper' && item.upperOf === 'shallow')) return s.shallowWallGap
   return 0
 }
 
-/** Fronty szafek dolnych: o pół szczeliny od dołu i od góry korpusu – z każdej strony tyle samo. */
-export const baseFrontRange = (s: Settings): [number, number] => [s.plinthHeight + s.frontGap / 2, s.plinthHeight + s.baseCarcassHeight - s.frontGap / 2]
+/** Fronty szafek dolnych: 2 mm nad dołem korpusu, 5 mm pod jego górą (pod blatem). */
+export const baseFrontRange = (s: Settings): [number, number] => [s.plinthHeight + FRONT_BOTTOM_GAP, s.plinthHeight + s.baseCarcassHeight - FRONT_TOP_GAP]
 
-/** Wysokości frontów od dołu, razem z ich dolną krawędzią. */
-export function drawerFronts(count: 1 | 2 | 3, bottom: number, carcassHeight: number, s: Settings) {
-  const total = carcassHeight - s.frontGap
-  let heights: number[]
-  if (count === 3) {
-    const rest = (total - TOP_DRAWER_FRONT - 2 * s.frontGap) / 2
-    heights = [rest, rest, TOP_DRAWER_FRONT]
-  } else if (count === 2) {
-    const half = (total - s.frontGap) / 2
-    heights = [half, half]
-  } else heights = [total]
-  let y = bottom
-  return heights.map((h) => {
-    const f = { y, h }
-    y += h + s.frontGap
+/** Wysokości czół od dołu (z dolną krawędzią) dla korpusu od `carcassBottom` o wysokości `carcassHeight`. */
+export function drawerFronts(count: 1 | 2 | 3, carcassBottom: number, carcassHeight: number) {
+  const ref = REF_FRONTS[count]
+  const refSum = ref.reduce((a, b) => a + b, 0)
+  const refStack = REF_CARCASS - FRONT_BOTTOM_GAP - FRONT_TOP_GAP
+  const gap = count > 1 ? (refStack - refSum) / (count - 1) : 0
+  const scale = (carcassHeight - FRONT_BOTTOM_GAP - FRONT_TOP_GAP - gap * (count - 1)) / refSum
+  let y = carcassBottom + FRONT_BOTTOM_GAP
+  return ref.map((r) => {
+    const f = { y, h: r * scale }
+    y += f.h + gap
     return f
   })
 }
@@ -259,6 +277,7 @@ export function carcassBox(item: Item, settings: Settings): { x0: number; x1: nu
     case 'wall_panel':
     case 'side_panel':
     case 'obstacle':
+    case 'ceiling_blend':
       return { x0: -hw, x1: hw, z0: -hd, z1: hd }
     case 'column_upper':
     case 'vanity':
@@ -285,23 +304,24 @@ export function vanityRange(item: Item, s: Settings): [number, number] {
  * korpus, front (TIP-ON) i opcjonalna blenda/maskownica do sufitu.
  */
 export function columnUpperSpec(item: Item, s: Settings) {
-  const g = s.frontGap
   const t = s.boardThickness
   const split = shallowSplit(s)
   const C = s.ceilingHeight
+  const front = (top: number): R2 => [split + frontInset(s), top - blendGap(s)]
   switch (item.upperOf ?? 'shallow') {
     case 'oven_low':
       // nad dolnym korpusem słupka z piekarnikiem; front od góry wnęki – w linii dołu frontów szafek górnych
-      return { carcass: [ovenNicheTop(s) + t, split] as R2, front: [ovenNicheTop(s), split - g / 2] as R2, mask: null, maskSideGap: true }
+      return { carcass: [ovenNicheTop(s) + t, split] as R2, front: [ovenNicheTop(s), split - frontInset(s)] as R2, mask: null, maskSideGap: true }
     case 'oven_high': {
-      // blenda pod sufitem taka sama jak nad płytkimi słupkami, w jednej linii; front 2 mm od korpusu z dołu i z góry
+      // blenda pod sufitem taka sama jak nad płytkimi słupkami, w jednej linii; front 2 mm nad linią słupków, 4 mm pod blendą – ta sama szczelina co do frontu poniżej
       const top = shallowUpperTop(s)
-      return { carcass: [split, top] as R2, front: [split + g / 2, top - g / 2] as R2, mask: [top, C] as R2, maskSideGap: false }
+      return { carcass: [split, top] as R2, front: front(top), mask: item.sharedBlend ? null : ([top, C] as R2), maskSideGap: false }
     }
     case 'shallow': {
       const top = shallowUpperTop(s)
-      // blenda bez szczelin bocznych – w rzędzie płytkich słupków czyta się jak jeden pas; front 2 mm od korpusu z dołu i z góry
-      return { carcass: [split, top] as R2, front: [split + g / 2, top - g / 2] as R2, mask: [top, C] as R2, maskSideGap: false }
+      // blenda bez szczelin bocznych – w rzędzie płytkich słupków czyta się jak jeden pas; front 2 mm nad linią słupków, 4 mm pod blendą – ta sama szczelina co do frontu poniżej
+      // (albo wspólna blenda jako osobny element)
+      return { carcass: [split, top] as R2, front: front(top), mask: item.sharedBlend ? null : ([top, C] as R2), maskSideGap: false }
     }
   }
 }
@@ -325,7 +345,8 @@ export function columnCompanions(item: Item, s: Settings): Item[] {
   if (item.type === 'shallow_column') return [upper('shallow', item.width, item.depth)]
   if (item.type === 'oven_column') {
     const d = footprint(item, s).d
-    return [upper('oven_low', OVEN_COLUMN_WIDTH, d), upper('oven_high', OVEN_COLUMN_WIDTH, d)]
+    // drzwi nad piekarnikiem są w korpusie słupka; osobno tylko nadstawka pod sufitem
+    return [upper('oven_high', OVEN_COLUMN_WIDTH, d)]
   }
   return []
 }
@@ -341,24 +362,24 @@ export function sidePanelCuts(item: Item, s: Settings): number[] {
 
 /**
  * Kawałki płyty bocznej [dół, góra] ze szczeliną frontów `frontGap` na każdym łączeniu – w tych samych liniach co fronty
- * płytkich słupków: przy podziale szczelina po połowie z obu stron, pod blendą połowa szczeliny – jak front nad korpusem (blenda ma pełną wysokość).
+ * płytkich słupków: przy podziale fronty 2 mm od linii z obu stron, pod blendą 4 mm – jak front szafki górnej słupka (blenda ma pełną wysokość).
  */
 export function sidePanelPieces(item: Item, s: Settings): [number, number][] {
   const cuts = sidePanelCuts(item, s)
-  const g = s.frontGap
   const blendCut = item.topBlend ? cuts[cuts.length - 2] : null
-  return cuts.slice(0, -1).map((a, i) => {
+  const pieces = cuts.slice(0, -1).map((a, i): [number, number] => {
     const b = cuts[i + 1]
-    const start = i === 0 || a === blendCut ? a : a + g / 2
-    const end = i === cuts.length - 2 ? b : b - g / 2
+    const start = i === 0 || a === blendCut ? a : a + frontInset(s)
+    const end = i === cuts.length - 2 ? b : b === blendCut ? b - blendGap(s) : b - frontInset(s)
     return [start, end]
   })
+  // blendę nad płytą daje wspólna „Blenda pod sufitem”
+  return item.topBlend && item.sharedBlend ? pieces.slice(0, -1) : pieces
 }
 
 /** Zakresy wysokości korpusów od dołu (słupki mają dolny i górny korpus); pusta lista dla mebli bez korpusu. */
 export function carcassYRanges(item: Item, s: Settings): [number, number][] {
   const P = s.plinthHeight
-  const t = s.boardThickness
   const upperTop = s.ceilingHeight - s.ceilingGap
   switch (item.type) {
     case 'base_drawers':
@@ -366,8 +387,9 @@ export function carcassYRanges(item: Item, s: Settings): [number, number][] {
     case 'base_blind_corner':
     case 'base_corner':
       return [[P, P + s.baseCarcassHeight]]
+    // słupek z piekarnikiem to jeden korpus od cokołu do linii słupków (drzwi, piekarnik, drzwi nad nim)
     case 'oven_column':
-      return [[P, ovenNicheTop(s) + t]]
+      return [[P, shallowSplit(s)]]
     // płytki słupek: cała wysokość od podłogi razem z cokołem – liczy się, gdzie wypada linia frontów
     case 'shallow_column':
       return [[0, shallowSplit(s)]]
@@ -381,6 +403,8 @@ export function carcassYRanges(item: Item, s: Settings): [number, number][] {
       return [[s.wallCabinetBottom, wallCarcassBottom(s)]]
     case 'obstacle':
       return [obstacleRange(item)]
+    case 'ceiling_blend':
+      return [[shallowUpperTop(s), s.ceilingHeight]]
     // płyta boczna: rzeczywiste kawałki (bez szczelin na łączeniach), te same co wymiary frontów
     case 'side_panel':
       return sidePanelPieces(item, s)
@@ -398,11 +422,13 @@ export function heightRange(item: Item, s: Settings): [number, number] {
     case 'sink':
       return [counterTop(s) - 1, counterTop(s) + 2]
     case 'oven_column':
-      return [0, ovenNicheTop(s) + s.boardThickness]
+      return [0, shallowSplit(s)]
     case 'shallow_column':
       return [0, shallowSplit(s)]
-    case 'side_panel':
-      return [0, s.ceilingHeight]
+    case 'side_panel': {
+      const pieces = sidePanelPieces(item, s)
+      return [0, pieces[pieces.length - 1][1]]
+    }
     case 'column_upper': {
       const u = columnUpperSpec(item, s)
       return [Math.min(u.carcass[0], u.front[0]), u.mask ? u.mask[1] : u.carcass[1]]
@@ -418,6 +444,8 @@ export function heightRange(item: Item, s: Settings): [number, number] {
       return [0, item.height ?? FRIDGE.h]
     case 'obstacle':
       return obstacleRange(item)
+    case 'ceiling_blend':
+      return [shallowUpperTop(s), s.ceilingHeight]
     default:
       return [0, baseTop(s)]
   }

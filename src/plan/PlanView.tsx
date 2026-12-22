@@ -38,7 +38,7 @@ type Drag =
 /** Kolejność wybierania przy nakładaniu: przeszkody, AGD na blacie, szafki górne, szafki dolne, na końcu blat. */
 const pickOrder = (i: Item) =>
   i.type === 'obstacle' ? -1 : isOnCounter(i.type) ? 0 : i.type === 'wall_cabinet' || i.type === 'column_upper' ? 1 : i.type === 'wall_panel' ? 1.5 : i.type === 'countertop' ? 3 : 2
-const isWallLevel = (i: Item) => i.type === 'wall_cabinet' || i.type === 'wall_panel' || i.type === 'column_upper'
+const isWallLevel = (i: Item) => i.type === 'wall_cabinet' || i.type === 'wall_panel' || i.type === 'column_upper' || i.type === 'ceiling_blend'
 
 export function PlanView() {
   const walls = useStore((s) => s.walls)

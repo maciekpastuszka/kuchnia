@@ -2,7 +2,7 @@ import { Html } from '@react-three/drei'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, type ReactNode } from 'react'
 import * as THREE from 'three'
-import { FRIDGE, HOB, obstacleRange, OVEN, OVEN_COLUMN_WIDTH, SINK, baseTop, counterTop, doorCount, drawerFronts, fmt, footprint, materialsFor, columnUpperSpec, baseFrontRange, itemSettings, ovenNicheTop, vanityRange, shallowSplit, sidePanelPieces, wallCarcassBottom } from '../catalog'
+import { FRIDGE, HOB, obstacleRange, shallowUpperTop, ovenShelfTop, ovenNiche, OVEN, OVEN_COLUMN_WIDTH, SINK, counterTop, doorCount, drawerFronts, fmt, footprint, materialsFor, columnUpperSpec, baseFrontRange, itemSettings, ovenNicheTop, vanityRange, shallowSplit, sidePanelPieces, wallCarcassBottom, frontInset } from '../catalog'
 import { itemBox, toLocal } from '../geometry'
 import { useStore } from '../store'
 import type { Item, Settings } from '../types'
@@ -170,14 +170,14 @@ function DrawerBox({ x, y, zFront, depth, c }: { x: R; y: R; zFront: number; dep
   )
 }
 
-/** Szuflady z frontami, uchwytami i skrzynkami; `handle` = false dla TIP-ON. */
+/** Szuflady z frontami, uchwytami i skrzynkami (`bottom`, `height` – korpus); `handle` = false dla TIP-ON. */
 function Drawers({ name, count, x, bottom, height, zCF, zF, handle, carcassDepth, c }: { name: string; count: 1 | 2 | 3; x: R; bottom: number; height: number; zCF: number; zF: number; handle: boolean; carcassDepth?: number; c: Ctx }) {
   const sg = c.s.frontSideGap
   // skrzynka o 5 cm płytsza od korpusu (prowadnice), najwyżej 45 cm
   const depth = Math.min(45, (carcassDepth ?? c.s.baseCarcassDepth) - 5)
   return (
     <group>
-      {drawerFronts(count, bottom, height, c.s).map((f, i, all) => (
+      {drawerFronts(count, bottom, height).map((f, i, all) => (
         <Openable key={i} id={`${c.id}:${name}${i}`} kind="drawer" travel={depth - 5}>
           <FrontPanel x={[x[0] + sg, x[1] - sg]} y={[f.y, f.y + f.h]} z={[zCF, zF]} c={c} />
           <DrawerBox x={x} y={[f.y, f.y + f.h]} zFront={zCF} depth={depth} c={c} />
@@ -206,12 +206,11 @@ function Carcass({ x, y, z, top, backTo, c }: { x: R; y: R; z: R; top: boolean; 
 /** Płyta boczna od podłogi do sufitu, opcjonalnie z dwóch kawałków łączonych w linii `split`. */
 function SidePanel({ x, z, split, c }: { x: R; z: R; split: number | null; c: Ctx }) {
   const C = c.s.ceilingHeight
-  const g = c.s.frontGap
   if (split === null) return <FrontPanel x={x} y={[0, C]} z={z} c={c} />
   return (
     <group>
-      <FrontPanel x={x} y={[0, split - g / 2]} z={z} c={c} />
-      <FrontPanel x={x} y={[split + g / 2, C]} z={z} c={c} />
+      <FrontPanel x={x} y={[0, split - frontInset(c.s)]} z={z} c={c} />
+      <FrontPanel x={x} y={[split + frontInset(c.s), C]} z={z} c={c} />
     </group>
   )
 }
@@ -262,7 +261,7 @@ function BaseCabinet({ item, c }: { item: Item; c: Ctx }) {
       <Carcass x={x} y={[P, P + H]} z={[zBack, zCF]} top={false} c={c} />
       <Plinth x={x} zFront={zF} c={c} />
       {item.type === 'base_drawers' ? (
-        <Drawers name="drawer" count={item.drawers ?? 3} x={x} bottom={baseFrontRange(s)[0]} height={H} zCF={zCF} zF={zF} handle c={c} />
+        <Drawers name="drawer" count={item.drawers ?? 3} x={x} bottom={P} height={H} zCF={zCF} zF={zF} handle c={c} />
       ) : (
         <Doors name="door" x={x} y={baseFrontRange(s)} z={[zCF, zF]} hinge={item.hinge ?? 'L'} count={doorCount(item)} handle c={c} />
       )}
@@ -303,11 +302,13 @@ function CornerCabinet({ item, c }: { item: Item; c: Ctx }) {
 }
 
 /**
- * Słupek z piekarnikiem – dolny korpus: drzwi (lub szuflady) TIP-ON i piekarnik na wysokości blatu.
- * Szafki nad piekarnikiem (`column_upper`) i płyty boczne (`side_panel`) to osobne elementy.
+ * Słupek z piekarnikiem – jeden korpus od cokołu do linii słupków: drzwi (lub szuflady) pod piekarnikiem, wnęka na piekarnik
+ * i drzwi nad nią, wszystkie fronty TIP-ON. Nadstawka pod sufitem (`column_upper`) i płyty boczne (`side_panel`) to osobne elementy.
+ * Zaznaczony pokazuje wymiary wnęki (bursztynowe).
  */
 function OvenColumn({ item, c }: { item: Item; c: Ctx }) {
   const { s } = c
+  const selected = useStore((st) => st.selection?.kind === 'item' && st.selection.id === c.id)
   const { w, d } = footprint(item, s)
   const t = s.boardThickness
   const P = s.plinthHeight
@@ -318,22 +319,35 @@ function OvenColumn({ item, c }: { item: Item; c: Ctx }) {
   // front TIP-ON: tył frontu na zFB, korpus kończy się o luz wcześniej
   const zFB = zF - s.frontThickness
   const zCF = zFB - s.tipOnGap
-  const bTop = baseTop(s)
+  const shelf = ovenShelfTop(s)
   const nTop = ovenNicheTop(s)
+  const top = shallowSplit(s)
+  const niche = ovenNiche(s)
   return (
     <group>
       {item.panelLeft && <SidePanel x={[-w / 2, -w / 2 + t]} z={[zBack, zF]} split={item.panelSplitLeft ? shallowSplit(s) : null} c={c} />}
       {item.panelRight && <SidePanel x={[w / 2 - t, w / 2]} z={[zBack, zF]} split={item.panelSplitRight ? shallowSplit(s) : null} c={c} />}
       <Plinth x={[xL, xR]} zFront={zF} c={c} />
       {/* plecy wycięte w strefie piekarnika – jego tył wchodzi w luz za korpusem */}
-      <Carcass x={[xL, xR]} y={[P, nTop + t]} z={[zBack, zCF]} top backTo={bTop - t} c={c} />
-      <Panel x={[xL + t, xR - t]} y={[bTop - t, bTop]} z={[zBack + 0.3, zCF]} material={c.carcass} />
+      <Carcass x={[xL, xR]} y={[P, top]} z={[zBack, zCF]} top backTo={shelf - t} c={c} />
+      <Panel x={[xL + t, xR - t]} y={[nTop + t, top - t]} z={[zBack, zBack + 0.3]} material={MAT.hdf()} shadow={false} />
+      <Panel x={[xL + t, xR - t]} y={[shelf - t, shelf]} z={[zBack + 0.3, zCF]} material={c.carcass} />
+      <Panel x={[xL + t, xR - t]} y={[nTop, nTop + t]} z={[zBack + 0.3, zCF]} material={c.carcass} />
       {item.underOvenDoor ? (
         <Doors name="under" x={[xL, xR]} y={baseFrontRange(s)} z={[zFB, zF]} hinge={item.hinge ?? 'L'} count={1} handle={false} c={c} />
       ) : (
-        <Drawers name="under" count={item.drawers ?? 3} x={[xL, xR]} bottom={baseFrontRange(s)[0]} height={s.baseCarcassHeight} zCF={zFB} zF={zF} handle={false} c={c} />
+        <Drawers name="under" count={item.drawers ?? 3} x={[xL, xR]} bottom={P} height={s.baseCarcassHeight} zCF={zFB} zF={zF} handle={false} c={c} />
       )}
-      <Oven id={`${c.id}:oven`} x={(xL + xR) / 2} y={bTop} z={zFB} handle={handleMaterial('steel')} />
+      <Oven id={`${c.id}:oven`} x={(xL + xR) / 2} y={shelf} z={zFB} handle={handleMaterial('steel')} />
+      {/* drzwi nad piekarnikiem – od góry wnęki (w linii dołu szafek górnych) do linii słupków */}
+      <Doors name="upper" x={[xL, xR]} y={[nTop, top - frontInset(s)]} z={[zFB, zF]} hinge={item.hinge ?? 'L'} count={1} handle={false} c={c} />
+      {selected && (
+        <group>
+          <DimLine3D from={[xL + t, shelf + 4, zF + 3]} to={[xR - t, shelf + 4, zF + 3]} tick={[0, 1.5, 0]} value={niche.w} niche />
+          <DimLine3D from={[xL + t + 4, shelf, zF + 3]} to={[xL + t + 4, nTop, zF + 3]} tick={[1.5, 0, 0]} value={niche.h} niche />
+          <DimLine3D from={[xR - t - 4, shelf + 1, zBack]} to={[xR - t - 4, shelf + 1, zCF]} tick={[0, 1.5, 0]} value={niche.d} niche />
+        </group>
+      )}
     </group>
   )
 }
@@ -341,14 +355,16 @@ function OvenColumn({ item, c }: { item: Item; c: Ctx }) {
 /** Piekarnik: panel sterowania na górze stały, drzwi (klapa) opadają po kliknięciu. */
 function Oven({ id, x, y, z, handle }: { id: string; x: number; y: number; z: number; handle: THREE.Material }) {
   const hw = OVEN.w / 2
-  const top = y + OVEN.h
+  // korpus stoi na półce `y`, front schodzi 7 mm niżej
+  const bottom = y - OVEN.frontDrop
+  const top = bottom + OVEN.h
   const doorTop = top - 9.5
   return (
     <group>
       <Panel x={[x - hw + 1, x + hw - 1]} y={[y, top - 1]} z={[z - OVEN.d + 2, z]} material={MAT.dark()} shadow={false} />
       <Panel x={[x - hw, x + hw]} y={[doorTop, top]} z={[z, z + 2]} material={MAT.glass()} />
-      <Openable id={id} kind="flap" pivot={[x, y, z + 2]}>
-        <Panel x={[x - hw, x + hw]} y={[y, doorTop - 0.2]} z={[z, z + 2]} material={MAT.glass()} />
+      <Openable id={id} kind="flap" pivot={[x, bottom, z + 2]}>
+        <Panel x={[x - hw, x + hw]} y={[bottom, doorTop - 0.2]} z={[z, z + 2]} material={MAT.glass()} />
         <Panel x={[x - 22, x + 22]} y={[y + 8, y + 38]} z={[z + 2, z + 2.05]} material={MAT.ovenWindow()} shadow={false} />
         <Panel x={[x - 25, x + 25]} y={[top - 13.5, top - 12.5]} z={[z + 5, z + 6]} material={handle} />
         {[-22, 22].map((lx) => (
@@ -370,7 +386,6 @@ function ShallowColumn({ item, c }: { item: Item; c: Ctx }) {
   const { s } = c
   const { w, d } = footprint(item, s)
   const t = s.boardThickness
-  const g = s.frontGap
   const P = s.plinthHeight
   const C = s.ceilingHeight
   const split = shallowSplit(s)
@@ -387,7 +402,7 @@ function ShallowColumn({ item, c }: { item: Item; c: Ctx }) {
       {item.panelRight && <FrontPanel x={[w / 2 - t, w / 2]} y={[0, C]} z={[zBack, zF]} c={c} />}
       <Plinth x={[xL, xR]} zFront={zF} c={c} />
       <Carcass x={[xL, xR]} y={[P, split]} z={[zBack, zCF]} top c={c} />
-      <Doors name="lower" x={[xL, xR]} y={[s.shallowFloorGap, split - g / 2]} z={[zFB, zF]} hinge={hinge} count={doorCount(item)} handle={false} c={c} />
+      <Doors name="lower" x={[xL, xR]} y={[s.shallowFloorGap, split - frontInset(s)]} z={[zFB, zF]} hinge={hinge} count={doorCount(item)} handle={false} c={c} />
     </group>
   )
 }
@@ -451,6 +466,12 @@ function WallCabinet({ item, c }: { item: Item; c: Ctx }) {
       <FrontPanel x={[x[0] + s.frontSideGap, x[1] - s.frontSideGap]} y={[top, s.ceilingHeight]} z={[zCF, zF]} c={c} />
     </group>
   )
+}
+
+/** Blenda pod sufitem nad rzędem słupków – jeden element w linii frontów, na całą szerokość. */
+function CeilingBlend({ item, c }: { item: Item; c: Ctx }) {
+  const { w, d } = footprint(item, c.s)
+  return <FrontPanel x={[-w / 2, w / 2]} y={[shallowUpperTop(c.s), c.s.ceilingHeight]} z={[-d / 2, d / 2]} c={c} />
 }
 
 /** Płyta boczna od podłogi do sufitu (osobny element), opcjonalnie z dwóch kawałków. */
@@ -710,5 +731,7 @@ export function Furniture({ item, items, s }: { item: Item; items: Item[]; s: Se
       return <Filler item={item} c={c} />
     case 'obstacle':
       return <Obstacle item={item} />
+    case 'ceiling_blend':
+      return <CeilingBlend item={item} c={c} />
   }
 }

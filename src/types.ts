@@ -42,6 +42,7 @@ export type ItemType =
   | 'dishwasher'
   | 'fridge'
   | 'obstacle'
+  | 'ceiling_blend'
 
 /** Obrót co 90°: 0 = front w dół rzutu (plecy przy górnej ścianie), 1 = front w lewo, 2 = w górę, 3 = w prawo. */
 export type Rot = 0 | 1 | 2 | 3
@@ -84,6 +85,8 @@ export interface Item {
   split?: boolean
   /** Płyta boczna niższa o blendę nad płytkimi słupkami, a nad nią ta sama blenda. */
   topBlend?: boolean
+  /** Szafka górna słupka / płyta boczna bez własnej blendy – nad nią wspólna „Blenda pod sufitem” (osobny element). */
+  sharedBlend?: boolean
 }
 
 /** Szafka górna słupka: nad płytkim słupkiem, nad piekarnikiem (dolna) albo pod sufitem nad nią (górna). */

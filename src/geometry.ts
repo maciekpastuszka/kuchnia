@@ -291,6 +291,26 @@ export function wallDistances(box: Box, walls: Wall[]) {
   return result
 }
 
+/**
+ * Lica ścian najbliższe krawędziom mebla w czterech kierunkach rzutu (tylko ściany zwrócone do mebla,
+ * których długość zachodzi na mebel). Brak klucza = w tym kierunku nie ma ściany.
+ */
+export function wallFacesAround(box: Box, walls: Wall[]) {
+  const faces = wallFaces(walls)
+  // ściana musi zachodzić na mebel co najmniej o 0,5 cm; mebel może lekko wchodzić w ścianę (1 cm)
+  const spans = (f: Face, a: number, b: number) => Math.min(b, f.to) - Math.max(a, f.from) > 0.5
+  const xs = faces.filter((f) => f.axis === 'x' && spans(f, box.minY, box.maxY))
+  const ys = faces.filter((f) => f.axis === 'y' && spans(f, box.minX, box.maxX))
+  const nearest = (list: Face[], pick: (f: Face) => boolean, dist: (f: Face) => number) =>
+    list.filter(pick).sort((a, b) => dist(a) - dist(b))[0]?.at as number | undefined
+  return {
+    left: nearest(xs, (f) => f.room === 1 && f.at <= box.minX + 1, (f) => box.minX - f.at),
+    right: nearest(xs, (f) => f.room === -1 && f.at >= box.maxX - 1, (f) => f.at - box.maxX),
+    top: nearest(ys, (f) => f.room === 1 && f.at <= box.minY + 1, (f) => box.minY - f.at),
+    bottom: nearest(ys, (f) => f.room === -1 && f.at >= box.maxY - 1, (f) => f.at - box.maxY),
+  }
+}
+
 export function distToSegment(p: Pt, a: Pt, b: Pt) {
   const dx = b.x - a.x
   const dy = b.y - a.y

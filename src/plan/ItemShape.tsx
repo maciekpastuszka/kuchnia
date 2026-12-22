@@ -40,6 +40,7 @@ export function ItemShape({ item, s, selected }: Props) {
     case 'wall_panel':
     case 'side_panel':
     case 'column_upper':
+    case 'ceiling_blend':
       return outline
     case 'wall_cabinet':
       return (
@@ -167,5 +168,7 @@ export function itemLabel(item: Item): string {
       return 'Lodówka'
     case 'obstacle':
       return 'Przeszkoda'
+    case 'ceiling_blend':
+      return `BS ${item.width}`
   }
 }
