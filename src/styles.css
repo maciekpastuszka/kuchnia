@@ -118,6 +118,24 @@ button.danger {
 .inline-field .field input {
   width: 64px;
 }
+/* suwak krycia zabudowy obok miarki */
+.opacity-slider {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.opacity-slider input {
+  width: 96px;
+  accent-color: #1f6fff;
+}
+.opacity-slider span {
+  min-width: 34px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
 /* rozwijane menu w górnym pasku (np. nowy pokój) */
 .dropdown {
   position: relative;

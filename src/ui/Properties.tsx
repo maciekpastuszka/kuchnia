@@ -31,6 +31,7 @@ import {
   ovenNiche,
   ovenShelfTop,
   shallowUpperTop,
+  curvedEndSpec,
 } from '../catalog'
 import { itemBox, toWorld, wallFacesAround, wallLength, wallOutward } from '../geometry'
 import { useSelectedItem, useSelectedWall, useStore } from '../store'
@@ -120,7 +121,7 @@ function ItemProps({ item }: { item: Item }) {
                   ? [100, 105, 110, 120]
                   : item.type === 'filler'
                     ? [2, 3, 5, 7, 10]
-                : item.type === 'countertop' || item.type === 'fridge' || item.type === 'obstacle'
+                : item.type === 'countertop' || item.type === 'fridge' || item.type === 'obstacle' || item.type === 'curved_end'
                   ? undefined
                   : BASE_WIDTHS
           }
@@ -169,8 +170,20 @@ function ItemProps({ item }: { item: Item }) {
           )}
         </>
       )}
-      {(item.type === 'countertop' || item.type === 'shallow_column') && (
-        <NumberField label={item.type === 'shallow_column' ? 'Głębokość z frontem' : 'Głębokość'} value={item.depth} min={10} onChange={(v) => change(item.id, { depth: v })} />
+      {item.type === 'curved_end' && (
+        <>
+          <NumberField label="Promień łuku (po licu)" value={item.radius ?? 20} min={3} step={0.5} onChange={(v) => change(item.id, { radius: v })} />
+          <label className="field">
+            <span>Łuk po stronie</span>
+            <select value={item.curveSide ?? 'R'} onChange={(e) => change(item.id, { curveSide: e.target.value as 'L' | 'R' })}>
+              <option value="L">lewej</option>
+              <option value="R">prawej</option>
+            </select>
+          </label>
+        </>
+      )}
+      {(item.type === 'countertop' || item.type === 'shallow_column' || item.type === 'curved_end') && (
+        <NumberField label={item.type === 'countertop' ? 'Głębokość' : item.type === 'curved_end' ? 'Od ściany do linii frontów' : 'Głębokość z frontem'} value={item.depth} min={10} onChange={(v) => change(item.id, { depth: v })} />
       )}
       {item.type === 'obstacle' && (
         <>
@@ -475,6 +488,18 @@ function specs(item: Item, settings: Settings): string[] {
         `Wnęka ${fmt(item.width)} × ${fmt(H)} cm (pod blatem ${fmt(s.plinthHeight + H)} cm) – zmywarka XXL 86,5–92 cm`,
         `Front ${fmt(item.width - 2 * sg)} × ${fmt(fh)} cm`,
       ]
+    case 'curved_end': {
+      const spec = curvedEndSpec(item, s)
+      const arc = (Math.PI * spec.r) / 2
+      return [
+        ...spec.fronts.map(
+          (f) =>
+            `${f.name[0].toUpperCase()}${f.name.slice(1)}: ${fmt(spec.developed(f.x0))} × ${fmt(f.y[1] - f.y[0])} cm po rozwinięciu (prosto ${fmt(spec.xa - f.x0)} + łuk R${fmt(spec.r)} ${fmt(arc)} + prosto do ściany ${fmt(spec.leg)}), od ${fmt(f.y[0])} do ${fmt(f.y[1])} cm`,
+        ),
+        `W rzucie ${fmt(item.width)} cm wzdłuż rzędu × ${fmt(item.depth)} cm od ściany do linii frontów`,
+        'Bez korpusu – same fronty gięte, stałe, dochodzą do ściany',
+      ]
+    }
     case 'ceiling_blend': {
       const top = shallowUpperTop(s)
       return [

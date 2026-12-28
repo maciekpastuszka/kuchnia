@@ -1,4 +1,4 @@
-import { footprint, materialsFor } from '../catalog'
+import { curvedEndSpec, footprint, materialsFor } from '../catalog'
 import { BOARD_SWATCH } from '../three/materials'
 import { toWorld, itemOutline, type Pt } from '../geometry'
 import type { Item, Settings } from '../types'
@@ -102,6 +102,32 @@ export function ItemShape({ item, s, selected }: Props) {
           {L(hw, -hd, -hw, hd, 'tall-x')}
         </g>
       )
+    case 'curved_end': {
+      // front gięty w rzucie: prosto, potem ćwiartka łuku do boku (łuk po lewej – lustro)
+      const spec = curvedEndSpec(item, s)
+      const m = item.curveSide === 'L' ? -1 : 1
+      const ft = s.frontThickness
+      const arc = (radius: number, reverse: boolean) =>
+        Array.from({ length: 17 }, (_, i) => {
+          const a = ((reverse ? 16 - i : i) / 16) * (Math.PI / 2)
+          return toWorld(item, m * (spec.xa + radius * Math.sin(a)), spec.zc + radius * Math.cos(a))
+        })
+      const x0 = spec.fronts[0].x0
+      const band = [
+        toWorld(item, m * x0, spec.zF),
+        ...arc(spec.r, false),
+        toWorld(item, m * spec.hw, spec.zBack),
+        toWorld(item, m * (spec.hw - ft), spec.zBack),
+        ...arc(spec.r - ft, true),
+        toWorld(item, m * x0, spec.zF - ft),
+      ]
+      return (
+        <g>
+          {outline}
+          <polygon points={pts(band)} className="board board-front" style={{ fill: BOARD_SWATCH[materialsFor(item, s).front] }} vectorEffect="non-scaling-stroke" />
+        </g>
+      )
+    }
     case 'obstacle':
       return (
         <g>
@@ -170,5 +196,7 @@ export function itemLabel(item: Item): string {
       return 'Przeszkoda'
     case 'ceiling_blend':
       return `BS ${item.width}`
+    case 'curved_end':
+      return `Łuk R${item.radius ?? 20}`
   }
 }

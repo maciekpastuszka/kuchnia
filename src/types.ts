@@ -10,6 +10,22 @@ export interface Wall {
   /** Narysowana linia to lico ściany od strony pokoju; grubość idzie na bok `side` (1 = lewa normalna, -1 = prawa). */
   side: 1 | -1
   windows?: WallWindow[]
+  /** Zdjęcie surowej ściany nakładane w 3D na lico (np. żeby widzieć przewody za meblami). */
+  photo?: WallPhoto
+}
+
+/**
+ * Zdjęcie ściany: `corners` to narożniki ściany na zdjęciu w pikselach (lewy górny, prawy górny, prawy dolny, lewy dolny – patrząc z pokoju),
+ * a `along` i `height` mówią, gdzie te narożniki leżą w projekcie: wzdłuż lica od początku ściany i od gotowej podłogi.
+ * Zdjęcie surowego muru może wychodzić poza lico (tynk, płytki, posadzka) – pokazuje się tylko część na licu.
+ */
+export interface WallPhoto {
+  src: string
+  /** Wymiary zdjęcia w pikselach. */
+  size: [number, number]
+  corners: [[number, number], [number, number], [number, number], [number, number]]
+  along: [number, number]
+  height: [number, number]
 }
 
 /** Okno w ścianie – otwór na całą grubość. */
@@ -43,6 +59,7 @@ export type ItemType =
   | 'fridge'
   | 'obstacle'
   | 'ceiling_blend'
+  | 'curved_end'
 
 /** Obrót co 90°: 0 = front w dół rzutu (plecy przy górnej ścianie), 1 = front w lewo, 2 = w górę, 3 = w prawo. */
 export type Rot = 0 | 1 | 2 | 3
@@ -87,6 +104,10 @@ export interface Item {
   topBlend?: boolean
   /** Szafka górna słupka / płyta boczna bez własnej blendy – nad nią wspólna „Blenda pod sufitem” (osobny element). */
   sharedBlend?: boolean
+  /** Zakończenie łukowe: promień łuku frontów giętych (po licu). */
+  radius?: number
+  /** Zakończenie łukowe: po której stronie (patrząc na front) jest łuk. */
+  curveSide?: 'L' | 'R'
 }
 
 /** Szafka górna słupka: nad płytkim słupkiem, nad piekarnikiem (dolna) albo pod sufitem nad nią (górna). */

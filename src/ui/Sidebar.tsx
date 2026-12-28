@@ -67,6 +67,7 @@ export function SideRail() {
 export function WallTools() {
   const tool = useStore((s) => s.tool)
   const drawThickness = useStore((s) => s.drawThickness)
+  const furnitureOpacity = useStore((s) => s.furnitureOpacity)
   const [room, setRoom] = useState({ w: 400, d: 300 })
   const tools: { key: 'select' | 'wall' | 'measure'; icon: IconName; label: string; title?: string }[] = [
     { key: 'select', icon: 'pointer', label: 'Zaznacz' },
@@ -83,6 +84,19 @@ export function WallTools() {
           </button>
         ))}
       </div>
+      <label className="opacity-slider" title="Przezroczystość całej zabudowy w 3D – żeby widzieć ścianę za meblami">
+        Zabudowa
+        <input
+          type="range"
+          min={0}
+          max={100}
+          step={5}
+          value={Math.round(furnitureOpacity * 100)}
+          onChange={(e) => useStore.getState().setFurnitureOpacity(Number(e.target.value) / 100)}
+          aria-label="Krycie zabudowy"
+        />
+        <span className="muted">{Math.round(furnitureOpacity * 100)}%</span>
+      </label>
       {tool === 'wall' && (
         <span className="inline-field">
           <NumberField label="Grubość" value={drawThickness} onChange={(v) => useStore.getState().setDrawThickness(v)} min={1} />

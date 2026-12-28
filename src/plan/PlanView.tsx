@@ -675,4 +675,4 @@ function WallDimension({ wall, px }: { wall: Wall; px: (n: number) => number }) 
   )
 }
 
-export const isFloorItem = (i: Item) => isBaseCabinet(i.type) || i.type === 'oven_column' || i.type === 'shallow_column'
+export const isFloorItem = (i: Item) => isBaseCabinet(i.type) || i.type === 'oven_column' || i.type === 'shallow_column' || i.type === 'curved_end'

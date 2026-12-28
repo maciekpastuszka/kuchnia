@@ -14,6 +14,7 @@ import {
   vanityRange,
   wallCarcassBottom,
   baseFrontRange,
+  curvedEndSpec,
 } from './catalog'
 import { toWorld } from './geometry'
 import type { Item, Settings } from './types'
@@ -114,6 +115,11 @@ export function itemFrontParts(item: Item, s: Settings): Part[] {
       return sidePanelPieces(item, s).map(([a, b], i, all) => ({ name: item.topBlend && !item.sharedBlend && i === all.length - 1 ? 'blenda' : `płyta ${i + 1}`, x: [-hw, hw], y: [a, b] }))
     case 'ceiling_blend':
       return [{ name: 'blenda', x: [-hw, hw], y: [shallowUpperTop(s), s.ceilingHeight] }]
+    case 'curved_end': {
+      // w rzucie na linię frontów: od lewej krawędzi do boku (łuk po lewej – lustro)
+      const m = item.curveSide === 'L' ? -1 : 1
+      return curvedEndSpec(item, s).fronts.map((f) => ({ name: f.name, x: (m === 1 ? [f.x0, hw] : [-hw, -f.x0]) as [number, number], y: f.y }))
+    }
     default:
       return []
   }

@@ -105,6 +105,7 @@ export const CATALOG: CatalogEntry[] = [
   { key: 'vanity2', type: 'vanity', label: 'Szafka podwieszana pod zlew – 2 szuflady', hint: '60 × 46 × 55 cm', defaults: { width: 60, depth: 46, height: 55, drawers: 2 } },
   { key: 'colupper', type: 'column_upper', label: 'Szafka górna słupka', hint: 'osobny element nad słupkiem, TIP-ON', defaults: { width: 40, depth: SHALLOW_DEPTH, upperOf: 'shallow', hinge: 'L' } },
   { key: 'ceilingblend', type: 'ceiling_blend', label: 'Blenda pod sufitem', hint: 'jeden element nad rzędem słupków, w linii frontów', defaults: { width: 100 } },
+  { key: 'curvedend', type: 'curved_end', label: 'Zakończenie łukowe słupków', hint: 'fronty gięte bez korpusu: 3 cm prosto + łuk R20 do ściany', defaults: { width: 23, depth: SHALLOW_DEPTH + 1, radius: 20, curveSide: 'R' } },
   { key: 'sidepanel', type: 'side_panel', label: 'Płyta boczna do sufitu', hint: 'obok słupka, w licu frontów', defaults: { width: 1.8, depth: 58 } },
   { key: 'wallpanel', type: 'wall_panel', label: 'Płyta pod szafkami górnymi', hint: 'cofnięta za fronty – chwyt od dołu', defaults: { width: 90 } },
   { key: 'wall', type: 'wall_cabinet', label: 'Szafka górna do sufitu', hint: 'gł. 35 cm, chwyt za dolną krawędź frontu', defaults: { width: 60, hinge: 'L' } },
@@ -140,6 +141,7 @@ export const TYPE_LABEL: Record<ItemType, string> = {
   fridge: 'Lodówka wolnostojąca',
   obstacle: 'Przeszkoda',
   ceiling_blend: 'Blenda pod sufitem',
+  curved_end: 'Zakończenie łukowe słupków',
 }
 
 export const isBaseCabinet = (t: ItemType) => t === 'base_drawers' || t === 'base_door' || t === 'base_corner' || t === 'base_blind_corner'
@@ -200,6 +202,8 @@ export function footprint(item: Item, settings: Settings): { w: number; d: numbe
       return { w: item.width, d: item.depth }
     case 'ceiling_blend':
       return { w: item.width, d: s.frontThickness }
+    case 'curved_end':
+      return { w: item.width, d: item.depth }
   }
 }
 
@@ -214,6 +218,8 @@ export function wallOffset(item: Item, s: Settings) {
   // słupek z piekarnikiem: front w linii frontów szafek dolnych (głębszy o luz TIP-ON, więc stoi odrobinę bliżej ściany)
   if (item.type === 'oven_column') return Math.max(0, baseWallGap(s) + baseDepth(s) - footprint(item, s).d)
   // płytkie słupki i ich szafki górne – z zapasem od ściany
+  // zakończenie łukowe: fronty dochodzą do samej ściany
+  if (item.type === 'curved_end') return 0
   if (item.type === 'shallow_column' || (item.type === 'column_upper' && item.upperOf === 'shallow')) return s.shallowWallGap
   return 0
 }
@@ -271,6 +277,8 @@ export function carcassBox(item: Item, settings: Settings): { x0: number; x1: nu
     }
     case 'shallow_column':
       return { x0: -hw + (item.panelLeft ? t : 0), x1: hw - (item.panelRight ? t : 0), z0: -hd, z1: hd - s.frontThickness - s.tipOnGap }
+    case 'curved_end':
+      return { x0: -hw, x1: hw, z0: -hd, z1: hd }
     case 'wall_cabinet':
       return { x0: -hw, x1: hw, z0: -hd, z1: hd - s.frontThickness }
     // płyta pod szafkami górnymi – zaznaczona pokazuje swoje wymiary tak jak korpus
@@ -393,6 +401,9 @@ export function carcassYRanges(item: Item, s: Settings): [number, number][] {
     // płytki słupek: cała wysokość od podłogi razem z cokołem – liczy się, gdzie wypada linia frontów
     case 'shallow_column':
       return [[0, shallowSplit(s)]]
+    // zakończenie łukowe: bez korpusu – zaznaczone pokazuje gabaryt frontów
+    case 'curved_end':
+      return [[0, s.ceilingHeight]]
     case 'column_upper':
       return [columnUpperSpec(item, s).carcass]
     case 'vanity':
@@ -446,6 +457,8 @@ export function heightRange(item: Item, s: Settings): [number, number] {
       return obstacleRange(item)
     case 'ceiling_blend':
       return [shallowUpperTop(s), s.ceilingHeight]
+    case 'curved_end':
+      return [0, s.ceilingHeight]
     default:
       return [0, baseTop(s)]
   }
@@ -464,3 +477,42 @@ export function dimsLabel(item: Item, s: Settings): string | null {
 }
 
 export const fmt = (v: number) => (Math.round(v * 10) / 10).toLocaleString('pl-PL')
+
+export interface CurvedFront {
+  name: string
+  /** Wysokość od podłogi [dół, góra]. */
+  y: [number, number]
+  /** Lewa krawędź lica (w układzie mebla, łuk po prawej) – fronty ze szczeliną do sąsiedniego frontu, blenda bez. */
+  x0: number
+}
+
+/**
+ * Zakończenie łukowe rzędu płytkich słupków – same fronty gięte, bez korpusu. Liczone jak dla łuku po prawej (`curveSide: 'L'` to lustro):
+ * lico idzie prosto od lewej krawędzi do `xa`, potem ćwiartką koła o promieniu `r` (po licu, środek w `xa`, `zc`),
+ * a od końca łuku prosto do ściany (`zBack`). Mebel stoi przy samej ścianie, głębokość = od ściany do linii frontów słupków.
+ * Trzy stałe fronty gięte na wysokościach frontów płytkiego słupka: dolny (od samej podłogi), górny i blenda pod sufitem.
+ */
+export function curvedEndSpec(item: Item, s: Settings) {
+  const { w, d } = footprint(item, s)
+  const hw = w / 2
+  const hd = d / 2
+  // łuk mieści się w szerokości i głębokości
+  const r = Math.max(s.frontThickness + 0.5, Math.min(item.radius ?? 20, w - s.frontSideGap, d))
+  const xa = hw - r
+  const zF = hd
+  const zc = zF - r
+  const zBack = -hd
+  const split = shallowSplit(s)
+  const upper = columnUpperSpec({ ...item, upperOf: 'shallow' }, s).front
+  const fronts: CurvedFront[] = [
+    // zabudowa do samej podłogi (bez szczeliny nad podłogą jak w słupkach)
+    { name: 'front gięty dolny', y: [0, split - frontInset(s)], x0: -hw + s.frontSideGap },
+    { name: 'front gięty górny', y: upper, x0: -hw + s.frontSideGap },
+    { name: 'blenda gięta', y: [shallowUpperTop(s), s.ceilingHeight], x0: -hw },
+  ]
+  /** Prosty odcinek od końca łuku do ściany. */
+  const leg = zc - zBack
+  /** Szerokość frontu po rozwinięciu, mierzona po licu: prosto + ćwiartka obwodu + prosto do ściany. */
+  const developed = (x0: number) => xa - x0 + (Math.PI * r) / 2 + leg
+  return { r, xa, zF, zc, zBack, hw, hd, leg, fronts, developed }
+}

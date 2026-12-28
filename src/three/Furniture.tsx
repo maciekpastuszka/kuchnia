@@ -1,8 +1,8 @@
-import { Html } from '@react-three/drei'
+import { Edges, Html } from '@react-three/drei'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, type ReactNode } from 'react'
 import * as THREE from 'three'
-import { FRIDGE, HOB, obstacleRange, shallowUpperTop, ovenShelfTop, ovenNiche, OVEN, OVEN_COLUMN_WIDTH, SINK, counterTop, doorCount, drawerFronts, fmt, footprint, materialsFor, columnUpperSpec, baseFrontRange, itemSettings, ovenNicheTop, vanityRange, shallowSplit, sidePanelPieces, wallCarcassBottom, frontInset } from '../catalog'
+import { FRIDGE, HOB, obstacleRange, shallowUpperTop, ovenShelfTop, ovenNiche, OVEN, OVEN_COLUMN_WIDTH, SINK, counterTop, doorCount, drawerFronts, fmt, footprint, materialsFor, columnUpperSpec, baseFrontRange, itemSettings, ovenNicheTop, vanityRange, shallowSplit, sidePanelPieces, wallCarcassBottom, frontInset, curvedEndSpec } from '../catalog'
 import { itemBox, toLocal } from '../geometry'
 import { useStore } from '../store'
 import type { Item, Settings } from '../types'
@@ -631,7 +631,6 @@ function Countertop({ item, items, s }: { item: Item; items: Item[]; s: Settings
     g.rotateX(Math.PI / 2)
     g.translate(0, top, 0)
     return g
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [item.width, item.depth, item.x, item.y, item.rot, holeKey, top, T])
   useEffect(() => () => geom.dispose(), [geom])
   return <mesh geometry={geom} material={stoneMaterial(s.stoneColor)} castShadow receiveShadow />
@@ -693,6 +692,87 @@ function Sink({ s }: { s: Settings }) {
   )
 }
 
+type PlanPt = [number, number]
+
+const ARC_SEGMENTS = 24
+
+/** Punkty ćwiartki łuku w rzucie (x, z): od lica z przodu (kąt 0) do boku (kąt 90°), środek (cx, cz). */
+function arcPoints(cx: number, cz: number, radius: number, reverse = false): PlanPt[] {
+  const out: PlanPt[] = []
+  for (let i = 0; i <= ARC_SEGMENTS; i++) {
+    const a = ((reverse ? ARC_SEGMENTS - i : i) / ARC_SEGMENTS) * (Math.PI / 2)
+    out.push([cx + radius * Math.sin(a), cz + radius * Math.cos(a)])
+  }
+  return out
+}
+
+/** Bryła z obrysu w rzucie (x, z) wyciągnięta w pionie od y[0] do y[1]; UV w centymetrach / 100 jak w Panel. */
+function PlanSolid({ points, y, material, shadow = true, edges = false, highlight = false }: { points: PlanPt[]; y: R; material: THREE.Material; shadow?: boolean; edges?: boolean; highlight?: boolean }) {
+  const key = points.map((p) => `${p[0].toFixed(2)},${p[1].toFixed(2)}`).join(' ')
+  const geom = useMemo(() => {
+    const shape = new THREE.Shape(points.map(([x, z]) => new THREE.Vector2(x, -z)))
+    const g = new THREE.ExtrudeGeometry(shape, { depth: y[1] - y[0], bevelEnabled: false })
+    g.rotateX(-Math.PI / 2)
+    g.translate(0, y[0], 0)
+    const uv = g.attributes.uv
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 100, uv.getY(i) / 100)
+    return g
+  }, [key, y[0], y[1]])
+  useEffect(() => () => geom.dispose(), [geom])
+  if (y[1] - y[0] <= 0) return null
+  return (
+    <mesh geometry={geom} material={material} castShadow={shadow} receiveShadow>
+      {highlight ? <Edges color="#1f6fff" lineWidth={2.5} /> : edges && <Edges color="#141820" lineWidth={1} transparent opacity={0.45} />}
+    </mesh>
+  )
+}
+
+/** Front gięty: pas grubości frontu – prosto od x0, ćwiartka koła, prosto do ściany. Klik zaznacza go jak zwykły front (szerokość po rozwinięciu). */
+function CurvedFrontPanel({ x0, y, spec, c }: { x0: number; y: R; spec: ReturnType<typeof curvedEndSpec>; c: Ctx }) {
+  const { xa, zc, zF, r, hw, zBack } = spec
+  const ft = c.s.frontThickness
+  const key = `${c.id}:fg:${y[0].toFixed(1)}`
+  const selected = useStore((st) => st.selectedFront?.key === key)
+  const itemSelected = useStore((st) => st.selection?.kind === 'item' && st.selection.id === c.id)
+  const w = spec.developed(x0)
+  const h = y[1] - y[0]
+  const points: PlanPt[] = [[x0, zF], ...arcPoints(xa, zc, r), [hw, zBack], [hw - ft, zBack], ...arcPoints(xa, zc, r - ft, true), [x0, zF - ft]]
+  const onClick = (e: ThreeEvent<MouseEvent>) => {
+    if (e.delta > 4) return
+    e.stopPropagation()
+    const st = useStore.getState()
+    st.select({ kind: 'item', id: c.id })
+    st.selectFront({ key, w, h, t: ft })
+  }
+  // etykieta na środku łuku
+  const mid = Math.PI / 4
+  return (
+    <group onClick={onClick} name={`front:${c.id}`}>
+      <PlanSolid points={points} y={y} material={c.front} edges highlight={selected} />
+      {(itemSelected || selected) && (
+        <Html position={[xa + r * Math.sin(mid), (y[0] + y[1]) / 2, zc + r * Math.cos(mid) + 0.5]} center zIndexRange={Z_FRONTS}>
+          <div className="front-dims small">
+            {fmt(w)} × {fmt(h)}
+            {selected && <> · R{fmt(r)}</>}
+          </div>
+        </Html>
+      )}
+    </group>
+  )
+}
+
+/** Zakończenie łukowe rzędu płytkich słupków: trzy stałe fronty gięte od frontów słupków łukiem do ściany, bez korpusu. Łuk po lewej – lustro. */
+function CurvedEnd({ item, c }: { item: Item; c: Ctx }) {
+  const spec = curvedEndSpec(item, c.s)
+  return (
+    <group scale={[item.curveSide === 'L' ? -1 : 1, 1, 1]}>
+      {spec.fronts.map((f) => (
+        <CurvedFrontPanel key={f.name} x0={f.x0} y={f.y} spec={spec} c={c} />
+      ))}
+    </group>
+  )
+}
+
 export function Furniture({ item, items, s }: { item: Item; items: Item[]; s: Settings }) {
   const c = useCtx(itemSettings(item, s), item)
   switch (item.type) {
@@ -733,5 +813,7 @@ export function Furniture({ item, items, s }: { item: Item; items: Item[]; s: Se
       return <Obstacle item={item} />
     case 'ceiling_blend':
       return <CeilingBlend item={item} c={c} />
+    case 'curved_end':
+      return <CurvedEnd item={item} c={c} />
   }
 }

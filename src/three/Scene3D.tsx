@@ -10,6 +10,7 @@ import type { Item, Settings, Wall } from '../types'
 import { DimLine3D } from './DimLine3D'
 import { Furniture } from './Furniture'
 import { MAT } from './materials'
+import { WallPhoto3D } from './WallPhoto3D'
 
 function WallMesh({ wall, walls, height, transparent }: { wall: Wall; walls: Wall[]; height: number; transparent: boolean }) {
   const geoms = useMemo(
@@ -45,6 +46,7 @@ function WallMesh({ wall, walls, height, transparent }: { wall: Wall; walls: Wal
       {wallWindows(wall).map((win) => (
         <Window3D key={win.id} wall={wall} from={win.from} to={win.to} sill={win.sill} height={Math.min(win.height, height - win.sill)} />
       ))}
+      {wall.photo && <WallPhoto3D wall={wall} photo={wall.photo} ceiling={height} />}
     </group>
   )
 }
@@ -132,12 +134,51 @@ function ItemMesh({ item, items, s, selected }: { item: Item; items: Item[]; s: 
   )
 }
 
+/** Materiał półprzezroczysty na miejsce zwykłego – jeden klon na materiał, krycie ustawiane przy zmianie suwaka. */
+const ghosts = new WeakMap<THREE.Material, THREE.Material>()
+function ghostOf(base: THREE.Material) {
+  let g = ghosts.get(base)
+  if (!g) {
+    g = base.clone()
+    g.transparent = true
+    g.depthWrite = false
+    ghosts.set(base, g)
+  }
+  return g
+}
+
+/**
+ * Suwak „Zabudowa”: krycie wszystkich mebli w 3D. Materiały są współdzielone i podmieniane w każdej klatce
+ * (React może je przypisać od nowa przy każdej zmianie mebla) – zaznaczenie, przeszkody i etykiety zostają bez zmian.
+ */
+function FurnitureOpacity({ root }: { root: React.RefObject<THREE.Group> }) {
+  const opacity = useStore((s) => s.furnitureOpacity)
+  useFrame(() => {
+    const group = root.current
+    if (!group) return
+    group.traverse((o) => {
+      const mesh = o as THREE.Mesh
+      if (!mesh.isMesh || Array.isArray(mesh.material)) return
+      const current = mesh.material
+      let base = mesh.userData.baseMaterial as THREE.Material | undefined
+      // pierwszy raz albo React przypisał nowy materiał – ten jest bazowy
+      if (!base || (current !== base && current !== ghosts.get(base))) base = mesh.userData.baseMaterial = current
+      const keep = opacity >= 1 || base.transparent || (base as THREE.MeshBasicMaterial).wireframe || base === MAT.obstacle()
+      const target = keep ? base : ghostOf(base)
+      if (!keep) target.opacity = opacity
+      if (current !== target) mesh.material = target
+    })
+  })
+  return null
+}
+
 /** Tylko w trybie deweloperskim: dostęp do sceny z konsoli (kontrola wymiarów narysowanych płyt). */
 function DevSceneHandle() {
   const scene = useThree((st) => st.scene)
+  const controls = useThree((st) => st.controls)
   useEffect(() => {
-    if (import.meta.env.DEV) (window as unknown as { __kitchenScene?: THREE.Scene }).__kitchenScene = scene
-  }, [scene])
+    if (import.meta.env.DEV) Object.assign(window, { __kitchenScene: scene, __kitchenControls: controls })
+  }, [scene, controls])
   return null
 }
 
@@ -171,6 +212,7 @@ export function Scene3D() {
   const s = useStore((st) => st.settings)
   const selection = useStore((st) => st.selection)
   const controls = useRef<OrbitControlsImpl>(null)
+  const furniture = useRef<THREE.Group>(null)
 
   const b = bounds(walls, items, s)
   const cx = (b.minX + b.maxX) / 2
@@ -230,9 +272,12 @@ export function Scene3D() {
       {walls.map((w) => (
         <WallMesh key={w.id} wall={w} walls={walls} height={s.ceilingHeight} transparent={s.wallsTransparent} />
       ))}
-      {items.map((i) => (
-        <ItemMesh key={i.id} item={i} items={items} s={s} selected={selection?.kind === 'item' && selection.id === i.id} />
-      ))}
+      <group ref={furniture}>
+        {items.map((i) => (
+          <ItemMesh key={i.id} item={i} items={items} s={s} selected={selection?.kind === 'item' && selection.id === i.id} />
+        ))}
+      </group>
+      <FurnitureOpacity root={furniture} />
 
       <DevSceneHandle />
       <OrbitControls ref={controls} makeDefault target={i0.target} maxPolarAngle={Math.PI / 2 - 0.02} />

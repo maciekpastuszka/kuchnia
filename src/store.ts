@@ -11,6 +11,9 @@ interface State extends Project {
   tool: Tool
   viewMode: ViewMode
   drawThickness: number
+  /** Krycie całej zabudowy w 3D (suwak obok miarki) – tylko podgląd, bez zapisu i historii. */
+  furnitureOpacity: number
+  setFurnitureOpacity: (v: number) => void
   /** Otwarte fronty w 3D (`idMebla:nazwaFrontu`) – tylko podgląd, bez zapisu i historii. */
   openFronts: Record<string, boolean>
   toggleFront: (key: string) => void
@@ -214,6 +217,8 @@ export const useStore = create<State>((set, get) => ({
   // w wąskim oknie podział na rzut i 3D robi oba widoki za małe
   viewMode: 'split',
   drawThickness: 12,
+  furnitureOpacity: 1,
+  setFurnitureOpacity: (furnitureOpacity) => set({ furnitureOpacity }),
   openFronts: {},
   selectedFront: null,
   selectFront: (selectedFront) => set({ selectedFront }),
