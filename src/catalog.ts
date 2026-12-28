@@ -473,10 +473,14 @@ export function dimsLabel(item: Item, s: Settings): string | null {
   }
   const { w, d } = footprint(item, s)
   const [y0, y1] = heightRange(item, s)
+  // fronty gięte – w milimetrach, jak w zamówieniu
+  if (item.type === 'curved_end') return `${fmtMm(w)} × ${fmtMm(d)} × ${fmtMm(y1 - y0)} mm`
   return `${fmt(w)} × ${fmt(d)} × ${fmt(y1 - y0)}`
 }
 
 export const fmt = (v: number) => (Math.round(v * 10) / 10).toLocaleString('pl-PL')
+/** Wymiar podany w cm wypisany w milimetrach (fronty gięte – tak zamawia się je u producenta). */
+export const fmtMm = (cm: number) => (Math.round(cm * 100) / 10).toLocaleString('pl-PL')
 
 export interface CurvedFront {
   name: string

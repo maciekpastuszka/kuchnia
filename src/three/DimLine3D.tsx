@@ -1,5 +1,5 @@
 import { Html, Line } from '@react-three/drei'
-import { fmt } from '../catalog'
+import { fmt, fmtMm } from '../catalog'
 
 type V3 = [number, number, number]
 
@@ -19,7 +19,7 @@ const ON_TOP = 10_000
  * Czerwony dla korpusu, zielony (`front`) dla frontów, blend i płyt bocznych, bursztynowy (`niche`) dla wnęk pod AGD.
  * Rysowany bez testu głębokości, żeby był widoczny także przez blat i fronty.
  */
-export function DimLine3D({ from, to, tick, value, front, niche }: { from: V3; to: V3; tick: V3; value: number; front?: boolean; niche?: boolean }) {
+export function DimLine3D({ from, to, tick, value, front, niche, mm }: { from: V3; to: V3; tick: V3; value: number; front?: boolean; niche?: boolean; mm?: boolean }) {
   const color = niche ? AMBER : front ? GREEN : RED
   const ends = [from, to].map((p) => [
     [p[0] - tick[0], p[1] - tick[1], p[2] - tick[2]] as V3,
@@ -33,7 +33,7 @@ export function DimLine3D({ from, to, tick, value, front, niche }: { from: V3; t
         <Line key={i} points={pts} color={color} lineWidth={2.5} depthTest={false} depthWrite={false} transparent renderOrder={ON_TOP} raycast={() => null} />
       ))}
       <Html position={mid} center zIndexRange={Z_DIMS}>
-        <div className={`dim3d-label${niche ? ' niche' : front ? ' front' : ''}`}>{fmt(value)}</div>
+        <div className={`dim3d-label${niche ? ' niche' : front ? ' front' : ''}`}>{mm ? fmtMm(value) : fmt(value)}</div>
       </Html>
     </group>
   )

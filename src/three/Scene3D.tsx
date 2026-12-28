@@ -100,6 +100,8 @@ function ItemMesh({ item, items, s, selected }: { item: Item; items: Item[]; s: 
   const cb = selected ? carcassBox(item, s) : null
   const carcassYs = cb ? carcassYRanges(item, s) : []
   const frontBoard = item.type === 'side_panel' || item.type === 'wall_panel'
+  // fronty gięte zamawia się w milimetrach
+  const inMm = item.type === 'curved_end'
   const select = (e: ThreeEvent<MouseEvent>) => {
     if (e.delta > 4) return
     e.stopPropagation()
@@ -123,10 +125,10 @@ function ItemMesh({ item, items, s, selected }: { item: Item; items: Item[]; s: 
         // płyta boczna i płyta pod szafkami górnymi są w kolorze frontów – ich wymiary zielone jak fronty
         <group>
           {/* szerokość po górnej przedniej krawędzi korpusu, głębokość po prawym boku, wysokość przy lewej krawędzi */}
-          <DimLine3D from={[cb.x0, carcassYs[carcassYs.length - 1][1] + 2, cb.z1]} to={[cb.x1, carcassYs[carcassYs.length - 1][1] + 2, cb.z1]} tick={[0, 2, 0]} value={cb.x1 - cb.x0} front={frontBoard} />
-          <DimLine3D from={[cb.x1, carcassYs[carcassYs.length - 1][1] + 2, cb.z0]} to={[cb.x1, carcassYs[carcassYs.length - 1][1] + 2, cb.z1]} tick={[0, 2, 0]} value={cb.z1 - cb.z0} front={frontBoard} />
+          <DimLine3D from={[cb.x0, carcassYs[carcassYs.length - 1][1] + 2, cb.z1]} to={[cb.x1, carcassYs[carcassYs.length - 1][1] + 2, cb.z1]} tick={[0, 2, 0]} value={cb.x1 - cb.x0} front={frontBoard} mm={inMm} />
+          <DimLine3D from={[cb.x1, carcassYs[carcassYs.length - 1][1] + 2, cb.z0]} to={[cb.x1, carcassYs[carcassYs.length - 1][1] + 2, cb.z1]} tick={[0, 2, 0]} value={cb.z1 - cb.z0} front={frontBoard} mm={inMm} />
           {carcassYs.map(([a, b], i) => (
-            <DimLine3D key={i} from={[cb.x0 - 3, a, cb.z1]} to={[cb.x0 - 3, b, cb.z1]} tick={[2, 0, 0]} value={b - a} front={frontBoard} />
+            <DimLine3D key={i} from={[cb.x0 - 3, a, cb.z1]} to={[cb.x0 - 3, b, cb.z1]} tick={[2, 0, 0]} value={b - a} front={frontBoard} mm={inMm} />
           ))}
         </group>
       )}

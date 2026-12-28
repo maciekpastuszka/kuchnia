@@ -2,7 +2,7 @@ import { Edges, Html } from '@react-three/drei'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, type ReactNode } from 'react'
 import * as THREE from 'three'
-import { FRIDGE, HOB, obstacleRange, shallowUpperTop, ovenShelfTop, ovenNiche, OVEN, OVEN_COLUMN_WIDTH, SINK, counterTop, doorCount, drawerFronts, fmt, footprint, materialsFor, columnUpperSpec, baseFrontRange, itemSettings, ovenNicheTop, vanityRange, shallowSplit, sidePanelPieces, wallCarcassBottom, frontInset, curvedEndSpec } from '../catalog'
+import { FRIDGE, HOB, obstacleRange, shallowUpperTop, ovenShelfTop, ovenNiche, OVEN, OVEN_COLUMN_WIDTH, SINK, counterTop, doorCount, drawerFronts, fmt, footprint, materialsFor, columnUpperSpec, baseFrontRange, itemSettings, ovenNicheTop, vanityRange, shallowSplit, sidePanelPieces, wallCarcassBottom, frontInset, curvedEndSpec, fmtMm } from '../catalog'
 import { itemBox, toLocal } from '../geometry'
 import { useStore } from '../store'
 import type { Item, Settings } from '../types'
@@ -742,7 +742,7 @@ function CurvedFrontPanel({ x0, y, spec, c }: { x0: number; y: R; spec: ReturnTy
     e.stopPropagation()
     const st = useStore.getState()
     st.select({ kind: 'item', id: c.id })
-    st.selectFront({ key, w, h, t: ft })
+    st.selectFront({ key, w, h, t: ft, r })
   }
   // etykieta na środku łuku
   const mid = Math.PI / 4
@@ -752,8 +752,7 @@ function CurvedFrontPanel({ x0, y, spec, c }: { x0: number; y: R; spec: ReturnTy
       {(itemSelected || selected) && (
         <Html position={[xa + r * Math.sin(mid), (y[0] + y[1]) / 2, zc + r * Math.cos(mid) + 0.5]} center zIndexRange={Z_FRONTS}>
           <div className="front-dims small">
-            {fmt(w)} × {fmt(h)}
-            {selected && <> · R{fmt(r)}</>}
+            {fmtMm(h)} · R{fmtMm(r)} mm
           </div>
         </Html>
       )}

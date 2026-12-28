@@ -197,6 +197,6 @@ export function itemLabel(item: Item): string {
     case 'ceiling_blend':
       return `BS ${item.width}`
     case 'curved_end':
-      return `Łuk R${item.radius ?? 20}`
+      return `Łuk R${Math.round((item.radius ?? 20) * 10)}`
   }
 }

@@ -32,6 +32,7 @@ import {
   ovenShelfTop,
   shallowUpperTop,
   curvedEndSpec,
+  fmtMm,
 } from '../catalog'
 import { itemBox, toWorld, wallFacesAround, wallLength, wallOutward } from '../geometry'
 import { useSelectedItem, useSelectedWall, useStore } from '../store'
@@ -89,7 +90,9 @@ function ItemProps({ item }: { item: Item }) {
 
       {front && (
         <p className="front-selected">
-          Zaznaczony front: <b>{fmt(front.w)} × {fmt(front.h)} × {fmt(front.t)} cm</b>
+          {/* front gięty: wysokość i promień, bez rozwinięcia */}
+          Zaznaczony front:{' '}
+          <b>{front.r !== undefined ? `wys. ${fmtMm(front.h)} mm · R${fmtMm(front.r)} mm · gr. ${fmtMm(front.t)} mm` : `${fmt(front.w)} × ${fmt(front.h)} × ${fmt(front.t)} cm`}</b>
         </p>
       )}
       {/* odległości krawędzi od najbliższych ścian (kierunki jak na rzucie); pole tylko tam, gdzie jest ściana */}
@@ -108,9 +111,10 @@ function ItemProps({ item }: { item: Item }) {
       {hasWidth(item.type) && (
         <NumberField
           label={item.type === 'base_corner' ? 'Wymiar ramion' : 'Szerokość'}
-          value={item.width}
+          value={item.type === 'curved_end' ? item.width * 10 : item.width}
+          suffix={item.type === 'curved_end' ? 'mm' : undefined}
           // blenda bywa wąska (np. 2 cm przy ścianie), przeszkoda (gniazdko, rurka) jeszcze węższa, reszta mebli od 10 cm
-          min={item.type === 'filler' ? 0.5 : item.type === 'obstacle' ? 0.5 : 10}
+          min={item.type === 'filler' ? 0.5 : item.type === 'obstacle' ? 0.5 : item.type === 'curved_end' ? 100 : 10}
           step={item.type === 'filler' || item.type === 'obstacle' ? 0.1 : 1}
           options={
             item.type === 'shallow_column'
@@ -125,7 +129,7 @@ function ItemProps({ item }: { item: Item }) {
                   ? undefined
                   : BASE_WIDTHS
           }
-          onChange={(v) => change(item.id, { width: v })}
+          onChange={(v) => change(item.id, { width: item.type === 'curved_end' ? v / 10 : v })}
         />
       )}
       {item.type === 'side_panel' && (
@@ -172,7 +176,7 @@ function ItemProps({ item }: { item: Item }) {
       )}
       {item.type === 'curved_end' && (
         <>
-          <NumberField label="Promień łuku (po licu)" value={item.radius ?? 20} min={3} step={0.5} onChange={(v) => change(item.id, { radius: v })} />
+          <NumberField label="Promień łuku (po licu)" value={(item.radius ?? 20) * 10} min={30} step={1} suffix="mm" onChange={(v) => change(item.id, { radius: v / 10 })} />
           <label className="field">
             <span>Łuk po stronie</span>
             <select value={item.curveSide ?? 'R'} onChange={(e) => change(item.id, { curveSide: e.target.value as 'L' | 'R' })}>
@@ -183,7 +187,11 @@ function ItemProps({ item }: { item: Item }) {
         </>
       )}
       {(item.type === 'countertop' || item.type === 'shallow_column' || item.type === 'curved_end') && (
-        <NumberField label={item.type === 'countertop' ? 'Głębokość' : item.type === 'curved_end' ? 'Od ściany do linii frontów' : 'Głębokość z frontem'} value={item.depth} min={10} onChange={(v) => change(item.id, { depth: v })} />
+        <NumberField label={item.type === 'countertop' ? 'Głębokość' : item.type === 'curved_end' ? 'Od ściany do linii frontów' : 'Głębokość z frontem'} value={item.type === 'curved_end' ? item.depth * 10 : item.depth}
+          min={item.type === 'curved_end' ? 100 : 10}
+          suffix={item.type === 'curved_end' ? 'mm' : undefined}
+          onChange={(v) => change(item.id, { depth: item.type === 'curved_end' ? v / 10 : v })}
+        />
       )}
       {item.type === 'obstacle' && (
         <>
@@ -494,9 +502,10 @@ function specs(item: Item, settings: Settings): string[] {
       return [
         ...spec.fronts.map(
           (f) =>
-            `${f.name[0].toUpperCase()}${f.name.slice(1)}: ${fmt(spec.developed(f.x0))} × ${fmt(f.y[1] - f.y[0])} cm po rozwinięciu (prosto ${fmt(spec.xa - f.x0)} + łuk R${fmt(spec.r)} ${fmt(arc)} + prosto do ściany ${fmt(spec.leg)}), od ${fmt(f.y[0])} do ${fmt(f.y[1])} cm`,
+            `${f.name[0].toUpperCase()}${f.name.slice(1)}: wys. ${fmtMm(f.y[1] - f.y[0])} mm, R${fmtMm(spec.r)} mm (od ${fmtMm(f.y[0])} do ${fmtMm(f.y[1])} mm)`,
         ),
-        `W rzucie ${fmt(item.width)} cm wzdłuż rzędu × ${fmt(item.depth)} cm od ściany do linii frontów`,
+        `Łuk ${Math.round(arc * 10)} mm, prosto ${fmtMm(spec.xa - spec.fronts[0].x0)} mm przy słupku (blenda ${fmtMm(spec.xa - spec.fronts[2].x0)} mm) i ${fmtMm(spec.leg)} mm do ściany, gr. ${fmtMm(s.frontThickness)} mm`,
+        `W rzucie ${fmtMm(item.width)} mm wzdłuż rzędu × ${fmtMm(item.depth)} mm od ściany do linii frontów`,
         'Bez korpusu – same fronty gięte, stałe, dochodzą do ściany',
       ]
     }

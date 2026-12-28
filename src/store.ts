@@ -18,7 +18,7 @@ interface State extends Project {
   openFronts: Record<string, boolean>
   toggleFront: (key: string) => void
   /** Front kliknięty w 3D (`idMebla:…`) z wymiarami do pokazania. */
-  selectedFront: { key: string; w: number; h: number; t: number } | null
+  selectedFront: { key: string; w: number; h: number; t: number; r?: number } | null
   selectFront: (f: State['selectedFront']) => void
   past: Project[]
   future: Project[]
