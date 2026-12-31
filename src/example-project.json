@@ -1,0 +1,447 @@
+{
+  "walls": [
+    {
+      "id": "s5gv8kk",
+      "x1": 0,
+      "y1": 0,
+      "x2": 430.3,
+      "y2": 0,
+      "thickness": 12,
+      "side": 1,
+      "windows": [
+        {
+          "id": "okno-zlew",
+          "offset": 102,
+          "width": 174.6,
+          "sill": 97.7,
+          "height": 138.8
+        }
+      ]
+    },
+    {
+      "id": "sr8s7y3",
+      "x1": 430.3,
+      "y1": 0,
+      "x2": 430.3,
+      "y2": 225,
+      "thickness": 12,
+      "side": 1,
+      "photo": {
+        "src": "photos/sciana-szafki-gorne-surowa.webp",
+        "size": [
+          498,
+          631
+        ],
+        "corners": [
+          [
+            55.5,
+            79
+          ],
+          [
+            436,
+            62
+          ],
+          [
+            443,
+            592
+          ],
+          [
+            57,
+            566
+          ]
+        ],
+        "along": [
+          -2,
+          224
+        ],
+        "height": [
+          -32,
+          271
+        ]
+      }
+    },
+    {
+      "id": "j6aixb3",
+      "x1": 430.3,
+      "y1": 225,
+      "x2": 593.6,
+      "y2": 225,
+      "thickness": 12,
+      "side": 1,
+      "windows": [
+        {
+          "id": "66ewn0p",
+          "offset": 36.5,
+          "width": 69.6,
+          "sill": 0,
+          "height": 203
+        }
+      ]
+    }
+  ],
+  "items": [
+    {
+      "id": "pqjoqey",
+      "type": "filler",
+      "x": 366.825,
+      "y": 31.900000000000002,
+      "rot": 0,
+      "width": 5.35,
+      "depth": 0
+    },
+    {
+      "id": "2op871s",
+      "type": "base_drawers",
+      "x": 321.45000000000005,
+      "y": 31.900000000000002,
+      "rot": 0,
+      "width": 85,
+      "depth": 0,
+      "drawers": 3
+    },
+    {
+      "id": "mhnw9v6",
+      "type": "dishwasher",
+      "x": 248.95000000000002,
+      "y": 31.900000000000002,
+      "rot": 0,
+      "width": 60,
+      "depth": 0
+    },
+    {
+      "id": "6eme8bp",
+      "type": "base_drawers",
+      "x": 173.95000000000002,
+      "y": 31.899999999999995,
+      "rot": 0,
+      "width": 90,
+      "depth": 0,
+      "drawers": 1
+    },
+    {
+      "id": "nrpv15u",
+      "type": "base_door",
+      "x": 101.95000000000002,
+      "y": 31.899999999999995,
+      "rot": 0,
+      "width": 54,
+      "depth": 0,
+      "hinge": "L"
+    },
+    {
+      "id": "dwqjsri",
+      "type": "fridge",
+      "x": 44.950000000000024,
+      "y": 32.5,
+      "rot": 0,
+      "width": 60,
+      "depth": 0,
+      "height": 200
+    },
+    {
+      "id": "hpp53f5",
+      "type": "countertop",
+      "x": 252.8,
+      "y": 31.5,
+      "rot": 0,
+      "width": 355,
+      "depth": 63
+    },
+    {
+      "id": "4ocka9b",
+      "type": "hob",
+      "x": 321.5,
+      "y": 31.5,
+      "rot": 0,
+      "width": 0,
+      "depth": 0
+    },
+    {
+      "id": "i1x4kyy",
+      "type": "sink",
+      "x": 173.95000000000002,
+      "y": 31.899999999999995,
+      "rot": 0,
+      "width": 0,
+      "depth": 0
+    },
+    {
+      "id": "ite7fbv",
+      "type": "side_panel",
+      "x": 399.9,
+      "y": 187.3,
+      "rot": 1,
+      "width": 1.8,
+      "depth": 60.8
+    },
+    {
+      "id": "0la5vcz",
+      "type": "side_panel",
+      "x": 402.05,
+      "y": 249.1,
+      "rot": 1,
+      "width": 1.8,
+      "depth": 65.1,
+      "split": true,
+      "topBlend": true,
+      "sharedBlend": true
+    },
+    {
+      "id": "70a3mif",
+      "type": "base_blind_corner",
+      "x": 398.4,
+      "y": 49.200000000000024,
+      "rot": 1,
+      "width": 88,
+      "depth": 0,
+      "blindSide": "L",
+      "blindWidth": 60,
+      "hinge": "L"
+    },
+    {
+      "id": "p3ybgvl",
+      "type": "oven_column",
+      "x": 398.55,
+      "y": 218.2,
+      "rot": 1,
+      "width": 60,
+      "depth": 0,
+      "underOvenDoor": true,
+      "hinge": "R"
+    },
+    {
+      "id": "d06axnf",
+      "type": "column_upper",
+      "x": 398.55,
+      "y": 218.2,
+      "rot": 1,
+      "width": 60,
+      "depth": 58.1,
+      "upperOf": "oven_high",
+      "hinge": "R"
+    },
+    {
+      "id": "o28oapj",
+      "type": "base_drawers",
+      "x": 398.4,
+      "y": 139.8,
+      "rot": 1,
+      "width": 93.2,
+      "depth": 0
+    },
+    {
+      "id": "z56e4pc",
+      "type": "countertop",
+      "x": 398.8,
+      "y": 124.7,
+      "rot": 1,
+      "width": 123.4,
+      "depth": 63
+    },
+    {
+      "id": "zlfn64e",
+      "type": "wall_cabinet",
+      "x": 412.8,
+      "y": 31.485,
+      "rot": 1,
+      "width": 61.97,
+      "depth": 0,
+      "doors": 2
+    },
+    {
+      "id": "oto3kf0",
+      "type": "wall_cabinet",
+      "x": 412.8,
+      "y": 93.455,
+      "rot": 1,
+      "width": 61.97,
+      "depth": 0,
+      "doors": 2
+    },
+    {
+      "id": "r9cdqtu",
+      "type": "wall_cabinet",
+      "x": 412.8,
+      "y": 155.42,
+      "rot": 1,
+      "width": 61.96,
+      "depth": 0,
+      "doors": 2
+    },
+    {
+      "id": "vi0wiwp",
+      "type": "wall_panel",
+      "x": 414.7,
+      "y": 93.45,
+      "rot": 1,
+      "width": 185.9,
+      "depth": 0
+    },
+    {
+      "id": "lci4pmv",
+      "type": "shallow_column",
+      "x": 451.79999999999995,
+      "y": 238,
+      "rot": 0,
+      "width": 34,
+      "depth": 24,
+      "hinge": "R"
+    },
+    {
+      "id": "3mvs1dm",
+      "type": "column_upper",
+      "x": 451.79999999999995,
+      "y": 238,
+      "rot": 0,
+      "width": 34,
+      "depth": 24,
+      "upperOf": "shallow",
+      "hinge": "R",
+      "sharedBlend": true
+    },
+    {
+      "id": "7bbezb8",
+      "type": "shallow_column",
+      "x": 501.29999999999995,
+      "y": 238,
+      "rot": 0,
+      "width": 65,
+      "depth": 24,
+      "hinge": "R",
+      "panelLeft": false,
+      "doors": 1
+    },
+    {
+      "id": "7wg37cy",
+      "type": "column_upper",
+      "x": 501.29999999999995,
+      "y": 238,
+      "rot": 0,
+      "width": 65,
+      "depth": 24,
+      "upperOf": "shallow",
+      "hinge": "R",
+      "doors": 1,
+      "sharedBlend": true
+    },
+    {
+      "id": "uf63z2w",
+      "type": "shallow_column",
+      "x": 550.8,
+      "y": 238,
+      "rot": 0,
+      "width": 34,
+      "depth": 24,
+      "hinge": "R"
+    },
+    {
+      "id": "asecfny",
+      "type": "column_upper",
+      "x": 550.8,
+      "y": 238,
+      "rot": 0,
+      "width": 34,
+      "depth": 24,
+      "upperOf": "shallow",
+      "hinge": "R",
+      "sharedBlend": true
+    },
+    {
+      "id": "i99o72t",
+      "type": "obstacle",
+      "x": 292,
+      "y": 1.4999999999999967,
+      "rot": 0,
+      "width": 10,
+      "depth": 3,
+      "height": 10,
+      "elevation": 50
+    },
+    {
+      "id": "3fukvko",
+      "type": "obstacle",
+      "x": 209,
+      "y": 2.4999999999999964,
+      "rot": 0,
+      "width": 10,
+      "depth": 5,
+      "height": 10,
+      "elevation": 50
+    },
+    {
+      "id": "awhk2vm",
+      "type": "obstacle",
+      "x": 168,
+      "y": 2.4999999999999964,
+      "rot": 0,
+      "width": 10,
+      "depth": 5,
+      "height": 10,
+      "elevation": 50
+    },
+    {
+      "id": "vq4v9dv",
+      "type": "obstacle",
+      "x": 321,
+      "y": 23,
+      "rot": 0,
+      "width": 1,
+      "depth": 45,
+      "height": 90,
+      "elevation": 170
+    },
+    {
+      "id": "whh37x0",
+      "type": "ceiling_blend",
+      "x": 468.55,
+      "y": 249.1,
+      "rot": 0,
+      "width": 198.1,
+      "depth": 1.8
+    },
+    {
+      "id": "lukr20p",
+      "type": "curved_end",
+      "x": 579.3,
+      "y": 237.5,
+      "rot": 0,
+      "width": 23,
+      "depth": 25,
+      "radius": 20,
+      "curveSide": "R"
+    }
+  ],
+  "settings": {
+    "ceilingHeight": 270,
+    "plinthHeight": 10,
+    "baseCarcassHeight": 78,
+    "baseCarcassDepth": 56,
+    "counterThickness": 2,
+    "counterDepth": 63,
+    "counterOverhang": 2.2,
+    "boardThickness": 1.8,
+    "frontThickness": 1.8,
+    "frontGap": 0.4,
+    "frontSideGap": 0.2,
+    "ovenColumnDepth": 56,
+    "shallowLowerFront": 201.8,
+    "shallowFloorGap": 1,
+    "shallowWallGap": 1,
+    "tipOnGap": 0.3,
+    "shallowTopBlend": 12,
+    "vanityTop": 85,
+    "wallCabinetBottom": 148,
+    "wallCabinetDepth": 35,
+    "wallGripGap": 2,
+    "ceilingGap": 2,
+    "frontMaterial": "denim",
+    "carcassMaterial": "denim",
+    "baseFrontMaterial": "casella",
+    "baseCarcassMaterial": "casella",
+    "stoneColor": "white",
+    "handleColor": "kaszmir",
+    "wallsTransparent": false,
+    "showDims": true,
+    "tipOnSideGap": 0.2
+  }
+}

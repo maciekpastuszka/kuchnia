@@ -19,6 +19,7 @@ import {
 import { counterItemClearances } from '../clearances'
 import { useStore, wallMoveDelta } from '../store'
 import type { Item, Wall } from '../types'
+import { useNarrow } from '../ui/useNarrow'
 import { ItemBoards, ItemShape, itemLabel } from './ItemShape'
 import { measureSnap, type MeasureSnap } from './measure'
 
@@ -52,6 +53,7 @@ export function PlanView() {
   const [size, setSize] = useState({ w: 0, h: 0 })
   const [view, setView] = useState<View>({ scale: 1.5, tx: 60, ty: 60 })
   const drag = useRef<Drag>(null)
+  const narrow = useNarrow()
   /** Dopóki użytkownik nie przesunie/przybliży rzutu, widok dopasowuje się do rozmiaru panelu. */
   const userMoved = useRef(false)
 
@@ -213,6 +215,8 @@ export function PlanView() {
     walls.find((w) => pointInPolygon(p, wallPolygon(w, walls)) || distToSegment(p, { x: w.x1, y: w.y1 }, { x: w.x2, y: w.y2 }) < 5 / view.scale)
 
   const onPointerDown = (e: React.PointerEvent) => {
+    // wersja mobilna z zamkniętą kłódką: dotknięcie tylko zaznacza, przeciąganie przesuwa widok, nie elementy
+    const locked = narrow && useStore.getState().moveLocked
     svgRef.current!.setPointerCapture(e.pointerId)
     const p = toWorldPt(e)
     if (e.button === 1 || e.button === 2) {
@@ -235,7 +239,7 @@ export function PlanView() {
     const store = useStore.getState()
     // uchwyty końców zaznaczonej ściany
     const selWall = selection?.kind === 'wall' ? walls.find((w) => w.id === selection.id) : undefined
-    if (selWall) {
+    if (selWall && !locked) {
       for (const end of [
         { x: selWall.x1, y: selWall.y1 },
         { x: selWall.x2, y: selWall.y2 },
@@ -250,12 +254,20 @@ export function PlanView() {
       const current = selection?.kind === 'item' ? hits.find((h) => h.id === selection.id) : undefined
       const target = current ?? hits[0]
       if (!current) store.select({ kind: 'item', id: target.id })
+      if (locked) {
+        drag.current = { mode: 'pan', sx: e.clientX, sy: e.clientY, view }
+        return
+      }
       drag.current = { mode: 'item', id: target.id, dx: p.x - target.x, dy: p.y - target.y, sx: e.clientX, sy: e.clientY, moved: false, cycle: current && hits.length > 1 ? hits : null }
       return
     }
     const wall = hitWall(p)
     if (wall) {
       store.select({ kind: 'wall', id: wall.id })
+      if (locked) {
+        drag.current = { mode: 'pan', sx: e.clientX, sy: e.clientY, view }
+        return
+      }
       drag.current = { mode: 'wall', id: wall.id, start: p, applied: { x: 0, y: 0 }, sx: e.clientX, sy: e.clientY, moved: false }
       return
     }

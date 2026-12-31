@@ -6,6 +6,17 @@ import { Properties } from './ui/Properties'
 import { Icon } from './ui/icons'
 import { LoadButton, ProjectMenu, SideRail, WallTools } from './ui/Sidebar'
 
+/** Kłódka w wersji mobilnej: domyślnie zamknięta, żeby przewijanie rzutu palcem nie przesuwało mebli. */
+function MoveLockButton() {
+  const locked = useStore((s) => s.moveLocked)
+  const label = locked ? 'Przesuwanie zablokowane – dotknij, aby odblokować' : 'Przesuwanie odblokowane – dotknij, aby zablokować'
+  return (
+    <button className={`lock-toggle${locked ? '' : ' unlocked'}`} onClick={() => useStore.getState().setMoveLocked(!locked)} title={label} aria-label={label} aria-pressed={locked}>
+      <Icon name={locked ? 'lock' : 'unlock'} size={16} />
+    </button>
+  )
+}
+
 function useShortcuts() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -114,6 +125,7 @@ export default function App() {
           {/* na wąskim ekranie (bez górnego paska) zostaje tylko wczytanie projektu */}
           <div className="narrow-load">
             <LoadButton />
+            <MoveLockButton />
           </div>
           {viewMode !== '3d' && (
             <ViewPane mode="plan" label="rzut">

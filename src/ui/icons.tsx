@@ -17,6 +17,8 @@ const paths = {
   home: 'M3 9.5L10 4l7 5.5M5 8v8h10V8',
   maximize: 'M12 3h5v5M8 17H3v-5M17 3l-6 6M3 17l6-6',
   restore: 'M16 4l-5 5M11 5v4h4M4 16l5-5M9 15v-4H5',
+  lock: 'M5 9h10v8H5zM7 9V6.5a3 3 0 0 1 6 0V9M10 12.5v1.5',
+  unlock: 'M5 9h10v8H5zM7 9V6.5a3 3 0 0 1 5.8-1.1M10 12.5v1.5',
 } as const
 
 export type IconName = keyof typeof paths

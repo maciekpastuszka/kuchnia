@@ -447,11 +447,20 @@ kbd {
     left: 10px;
     z-index: 30;
   }
+  .narrow-load {
+    display: flex;
+    gap: 6px;
+  }
   .narrow-load button {
     display: inline-flex;
     align-items: center;
     gap: 6px;
     background: var(--panel);
+  }
+  /* kłódka przesuwania: otwarta wyróżniona kolorem, żeby było widać, że meble się przesuwają */
+  .narrow-load .lock-toggle.unlocked {
+    color: var(--accent);
+    border-color: var(--accent);
   }
 }
 .view > canvas,

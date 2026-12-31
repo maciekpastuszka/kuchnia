@@ -1,5 +1,6 @@
 import { create } from 'zustand'
-import { DEFAULT_SETTINGS, FRIDGE, HOB, baseDepth, baseWallGap, columnCompanions, footprint, uid, wallPanelDepth } from './catalog'
+import { DEFAULT_SETTINGS, uid } from './catalog'
+import EXAMPLE from './example-project.json'
 import { chainSide, type Pt } from './geometry'
 import type { Item, Project, Rot, Selection, Settings, Wall } from './types'
 
@@ -14,6 +15,9 @@ interface State extends Project {
   /** Krycie całej zabudowy w 3D (suwak obok miarki) – tylko podgląd, bez zapisu i historii. */
   furnitureOpacity: number
   setFurnitureOpacity: (v: number) => void
+  /** Blokada przesuwania elementów na rzucie – działa tylko w wersji mobilnej (kłódka); domyślnie włączona, bez zapisu. */
+  moveLocked: boolean
+  setMoveLocked: (v: boolean) => void
   /** Otwarte fronty w 3D (`idMebla:nazwaFrontu`) – tylko podgląd, bez zapisu i historii. */
   openFronts: Record<string, boolean>
   toggleFront: (key: string) => void
@@ -68,126 +72,12 @@ function rectWalls(x0: number, y0: number, w: number, d: number, thickness: numb
   })
 }
 
-const r1 = (v: number) => Math.round(v * 10) / 10
-
 /**
- * Moja kuchnia w kształcie Z:
- * długa ściana z płytkami (430,3) – lodówka, szafka 60, zlewowa 80 (1 szuflada), zmywarka 60, szuflady z płytą 90 (lewy bok 155 cm od prawej ściany), blenda;
- * ściana pod 90° (224,5) – ślepy narożnik wsunięty do rogu 88 (blenda 57,4 + drzwiczki 29,8 w licu z 2. frontem górnym), szuflady 93,2 pod 2. szafką górną, szuflady, słupek z piekarnikiem kończący się 250 cm od długiej ściany, nad nimi szafki górne (4 drzwiczki);
- * trzecia ściana (300) – płytkie słupki 30, 60, 30 w licu z płytą boczną słupka.
+ * Przykładowa kuchnia (przycisk „Przykład” i pierwsze uruchomienie) – zapisany projekt mojej kuchni
+ * w kształcie Z (src/example-project.json, kopia projekt-roboczy.json). Kopia, żeby edycja nie zmieniała wzorca.
  */
 export function exampleProject(): Project {
-  const s = DEFAULT_SETTINGS
-  const gap = baseWallGap(s)
-  const D = baseDepth(s)
-  const TOP = 430.3
-  const RIGHT = 224.5
-  const THIRD = 300
-  const OVEN_END = 250
-  /** Lewy bok szuflad z płytą – odległość od prawej (krótszej) ściany. */
-  const HOB_FROM_RIGHT = 155
-  /** Drzwiczki narożnika zaczynają się tyle za linią frontów długiej ściany (miejsce na uchwyty przy otwieraniu). */
-  const BLIND_DOOR_CLEARANCE = 5
-  /** Płytkie słupki w licu z płytą boczną słupka z piekarnikiem. */
-  const SHALLOW = OVEN_END - RIGHT
-  const WALL = 12
-  const ROOM = { x: TOP + WALL, y: RIGHT - WALL - 120, w: 185, d: 120 }
-  const VANITY_D = 46
-  const walls: Wall[] = [
-    // okno nad zlewem: 102 cm od lewego końca ściany, parapet 97,7 cm
-    { id: uid(), x1: 0, y1: 0, x2: TOP, y2: 0, thickness: WALL, side: 1, windows: [{ id: uid(), offset: 102, width: 174.6, sill: 97.7, height: 138.8 }] },
-    { id: uid(), x1: TOP, y1: 0, x2: TOP, y2: RIGHT, thickness: WALL, side: 1 },
-    { id: uid(), x1: TOP, y1: RIGHT, x2: TOP + THIRD, y2: RIGHT, thickness: WALL, side: 1 },
-    // pomieszczenie obok 185 × 120 (wymiary wewnętrzne) za prawą ścianą kuchni, nad trzecią ścianą – dzieli z kuchnią te dwie ściany
-    ...rectWalls(ROOM.x, ROOM.y, ROOM.w, ROOM.d, WALL),
-  ]
-  const item = (type: Item['type'], x: number, y: number, rot: Rot, width: number, extra: Partial<Item> = {}): Item => ({
-    id: uid(),
-    type,
-    x: Math.round(x * 100) / 100,
-    y: Math.round(y * 100) / 100,
-    rot,
-    width: r1(width),
-    depth: 0,
-    ...extra,
-  })
-
-  // długa ściana – szuflady z płytą kończą się HOB_FROM_RIGHT od prawej ściany, do frontów krótszej ściany blenda
-  const rightRunFront = TOP - gap - D
-  let x = TOP - HOB_FROM_RIGHT + 90
-  const fillerW = rightRunFront - x
-  const items: Item[] = [item('filler', x + fillerW / 2, gap + D / 2, 0, fillerW)]
-  const centers: Record<string, number> = {}
-  const topRun: [string, Item['type'], number, Partial<Item>][] = [
-    ['hob', 'base_drawers', 90, { drawers: 3 }],
-    ['dishwasher', 'dishwasher', 60, {}],
-    ['sink', 'base_drawers', 80, { drawers: 1 }],
-    ['cab', 'base_door', 60, { hinge: 'L' }],
-  ]
-  for (const [key, type, w, extra] of topRun) {
-    x -= w
-    centers[key] = x + w / 2
-    items.push(item(type, x + w / 2, gap + D / 2, 0, w, extra))
-  }
-  const runStart = x
-  items.push(item('fridge', runStart / 2, FRIDGE.d / 2, 0, FRIDGE.w, { height: FRIDGE.h }))
-  items.push({ ...item('countertop', (runStart + TOP) / 2, s.counterDepth / 2, 0, TOP - runStart), depth: s.counterDepth })
-  items.push(item('hob', centers.hob, s.counterDepth - 5 - HOB.d / 2, 0, 0))
-  items.push(item('sink', centers.sink, s.counterDepth / 2, 0, 0))
-
-  // ściana pod 90° – słupek z piekarnikiem kończy się OVEN_END od długiej ściany
-  // standardowy słupek z frontami nakładanymi + osobne płyty boczne do sufitu w licu frontów
-  const oven: Item = item('oven_column', 0, 0, 1, 60, { underOvenDoor: true, hinge: 'R' })
-  const ovenFp = footprint(oven, s)
-  const t = s.boardThickness
-  const ovenStart = OVEN_END - ovenFp.w - 2 * t
-  // korpus 51 jak szafki dolne, z luzem za plecami; płyty boczne sięgają do ściany i ten luz zakrywają
-  oven.x = TOP - gap - ovenFp.d / 2
-  oven.y = OVEN_END - t - ovenFp.w / 2
-  const panelDepth = gap + ovenFp.d
-  const sidePanel = (y: number, extra: Partial<Item>) => ({ ...item('side_panel', TOP - panelDepth / 2, y, 1, t, extra), depth: panelDepth })
-  // prawa płyta (od strony płytkich słupków) z 2 kawałków w linii ich frontów, niższa o blendę – blenda nad nią ciągnie pas znad słupków
-  items.push(sidePanel(ovenStart + t / 2, {}), sidePanel(OVEN_END - t / 2, { split: true, topBlend: true }))
-  // ślepy narożnik wsunięty do samego rogu: blenda od strony długiej ściany sięga do miejsca,
-  // gdzie zaczynają się drzwiczki – za frontami długiej ściany; prawa krawędź drzwiczek w licu
-  // z drugim frontem szafek górnych (granica pierwszej szafki górnej)
-  const wallW = r1(ovenStart / 2)
-  const blindStart = gap
-  const blindPanel = gap + D + BLIND_DOOR_CLEARANCE - blindStart
-  const blind = wallW - blindStart
-  items.push(item('base_blind_corner', TOP - gap - D / 2, blindStart + blind / 2, 1, blind, { blindSide: 'L', blindWidth: r1(blindPanel), hinge: 'L' }))
-  const drawersStart = blindStart + blind
-  // słupek z piekarnikiem + osobne szafki nad piekarnikiem
-  items.push(oven, ...columnCompanions(oven, s))
-  items.push(item('base_drawers', TOP - gap - D / 2, (drawersStart + ovenStart) / 2, 1, ovenStart - drawersStart))
-  items.push({ ...item('countertop', TOP - s.counterDepth / 2, (s.counterDepth + ovenStart) / 2, 1, ovenStart - s.counterDepth), depth: s.counterDepth })
-
-  // szafki górne od długiej ściany do słupka: 2 korpusy z podwójnymi drzwiczkami = 4 fronty ~46 cm
-  const wallWidths = [wallW, r1(ovenStart - wallW)]
-  let y = 0
-  for (const w of wallWidths) {
-    items.push(item('wall_cabinet', TOP - s.wallCabinetDepth / 2, y + w / 2, 1, w, { doors: 2 }))
-    y += w
-  }
-  // jedna płyta pod obiema szafkami górnymi, cofnięta za fronty
-  items.push(item('wall_panel', TOP - wallPanelDepth(s) / 2, ovenStart / 2, 1, ovenStart))
-
-  // trzecia ściana – płytkie słupki za słupkiem z piekarnikiem
-  x = TOP
-  for (const w of [30, 60, 30]) {
-    const shallow: Item = { ...item('shallow_column', x + w / 2, RIGHT + SHALLOW / 2, 0, w, { hinge: 'L' }), depth: SHALLOW }
-    // dolna szafka + osobna szafka górna z blendą
-    items.push(shallow, ...columnCompanions(shallow, s))
-    x += w
-  }
-  // pomieszczenie obok – szafki podwieszane w L w prawym górnym narożniku:
-  // na ścianie 120 cm szafka z 2 szufladami na całą długość, na ścianie 185 cm obok niej szafka z 1 szufladą
-  const roomRight = ROOM.x + ROOM.w
-  items.push(item('vanity', roomRight - VANITY_D / 2, ROOM.y + ROOM.d / 2, 1, ROOM.d, { drawers: 2, height: 55 }))
-  items.push(item('vanity', roomRight - VANITY_D - 30, ROOM.y + VANITY_D / 2, 0, 60, { drawers: 1, height: 40 }))
-  for (const v of items.slice(-2)) v.depth = VANITY_D
-
-  return { walls, items, settings: { ...s } }
+  return normalize(structuredClone(EXAMPLE) as Project)
 }
 
 /** Zapis projektu z chwilą zapisu – po niej wybieramy nowszą wersję (przeglądarka albo plik na dysku). */
@@ -219,6 +109,8 @@ export const useStore = create<State>((set, get) => ({
   drawThickness: 12,
   furnitureOpacity: 1,
   setFurnitureOpacity: (furnitureOpacity) => set({ furnitureOpacity }),
+  moveLocked: true,
+  setMoveLocked: (moveLocked) => set({ moveLocked }),
   openFronts: {},
   selectedFront: null,
   selectFront: (selectedFront) => set({ selectedFront }),
